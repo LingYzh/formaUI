@@ -1,0 +1,6 @@
+{
+  "name": "Forma UI",
+  "description": "克制、高密度的 React 前端组件库与实时主题令牌交互演示台。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
