@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { ACCENT_PRESETS, useFormaTheme } from './theme-provider';
+import { ACCENT_PRESETS, type AccentKey, useFormaTheme } from './theme-provider';
 
 export type WaveFieldIntensity = 'standard' | 'vivid' | 'off';
 export type WaveColorMode = 'accent' | 'aurora' | 'mono';
@@ -34,6 +34,16 @@ interface WavePulse {
   bandWidth: number;
   kind: 'click' | 'trail' | 'auto';
 }
+
+const AURORA_SECONDARY_PALETTE: Record<
+  AccentKey,
+  { light: [number, number, number]; dark: [number, number, number] }
+> = {
+  cobalt: { light: [14, 165, 233], dark: [129, 140, 248] },
+  pine: { light: [16, 185, 129], dark: [52, 211, 153] },
+  amber: { light: [234, 88, 12], dark: [251, 191, 36] },
+  crimson: { light: [219, 39, 119], dark: [251, 113, 133] },
+};
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -289,11 +299,12 @@ export function DotRippleField({
             : [39, 39, 42]
           : hexToRgb(isDark ? preset.darkHex : preset.hex);
 
+      const auroraSecondary = AURORA_SECONDARY_PALETTE[curAccent];
       const [sr, sg, sb] =
         curCfg.colorMode === 'aurora'
           ? isDark
-            ? [129, 140, 248]
-            : [14, 165, 233]
+            ? auroraSecondary.dark
+            : auroraSecondary.light
           : [ar, ag, ab];
 
       const [br, bg, bb] = isDark ? [161, 161, 170] : [113, 113, 122];
