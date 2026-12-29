@@ -282,6 +282,8 @@ export interface FormaTreeNode {
   disabled?: boolean;
 }
 
+export type FormaTreeIndentColor = 'zinc' | 'accent' | 'emerald' | 'amber';
+
 export interface FormaTreeViewProps {
   nodes: FormaTreeNode[];
   selectable?: boolean;
@@ -291,10 +293,23 @@ export interface FormaTreeViewProps {
   onActivate?: (node: FormaTreeNode) => void;
   searchable?: boolean;
   defaultExpandedIds?: string[];
+  /** Vuetify 3.12+ indent-lines: show vertical hierarchy guide rails */
+  indentLines?: boolean;
+  /** Vuetify 3.12+ indent-lines-color */
+  indentLinesColor?: FormaTreeIndentColor;
+  /** Vuetify 3.12+ indent-lines-opacity (0.15 - 1) */
+  indentLinesOpacity?: number;
   onLazyLoad?: (node: FormaTreeNode) => Promise<FormaTreeNode[]>;
   loading?: boolean;
   className?: string;
 }
+
+const TREE_INDENT_COLOR_CLASS: Record<FormaTreeIndentColor, string> = {
+  zinc: 'bg-zinc-300 dark:bg-zinc-700',
+  accent: 'bg-[var(--forma-accent)]',
+  emerald: 'bg-emerald-500 dark:bg-emerald-400',
+  amber: 'bg-amber-500 dark:bg-amber-400',
+};
 
 function collectLeafIds(node: FormaTreeNode): string[] {
   if (!node.children || node.children.length === 0) return [node.id];
@@ -348,6 +363,9 @@ export function FormaTreeView({
   onActivate,
   searchable = true,
   defaultExpandedIds = [],
+  indentLines = true,
+  indentLinesColor = 'zinc',
+  indentLinesOpacity = 0.65,
   onLazyLoad,
   loading = false,
   className,
@@ -444,13 +462,29 @@ export function FormaTreeView({
         <div
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
           className={cn(
-            'group flex items-center gap-1.5 rounded-[var(--forma-radius-sm)] pr-2.5 py-1.5 text-xs transition-colors',
+            'group relative flex items-center gap-1.5 rounded-[var(--forma-radius-sm)] pr-2.5 py-1.5 text-xs transition-colors',
             isActive
               ? 'bg-[var(--forma-accent-soft)] text-[var(--forma-accent)] font-medium'
               : 'text-zinc-700 hover:bg-zinc-100/80 dark:text-zinc-300 dark:hover:bg-zinc-800/70',
             (node.disabled || loading) && 'opacity-55'
           )}
         >
+          {indentLines &&
+            depth > 0 &&
+            Array.from({ length: depth }, (_, level) => (
+              <span
+                key={level}
+                aria-hidden="true"
+                style={{
+                  left: `${level * 18 + 17}px`,
+                  opacity: Math.max(0.15, Math.min(1, indentLinesOpacity)),
+                }}
+                className={cn(
+                  'pointer-events-none absolute top-0 bottom-0 w-px',
+                  TREE_INDENT_COLOR_CLASS[indentLinesColor]
+                )}
+              />
+            ))}
           <button
             type="button"
             disabled={!hasKids || loading}
@@ -565,6 +599,8 @@ export interface FormaTimelineItem {
   title: string;
   description?: string;
   tone?: TimelineTone;
+  /** Vuetify 3.8+ per-item side override in alternate layout ('start' = left, 'end' = right) */
+  side?: 'start' | 'end';
   icon?: React.ReactNode;
   extra?: React.ReactNode;
 }
@@ -599,7 +635,9 @@ export function FormaTimeline({
       {items.map((item, idx) => {
         const isLast = idx === items.length - 1;
         const tone = item.tone ?? 'default';
-        const isRightAlt = align === 'alternate' && idx % 2 === 1;
+        const isRightAlt =
+          align === 'alternate' &&
+          (item.side ? item.side === 'end' : idx % 2 === 1);
 
         if (align === 'alternate') {
           return (

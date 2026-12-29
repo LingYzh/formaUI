@@ -17,6 +17,7 @@ import {
   FormaButton,
   FormaInput,
   FormaSegmentedControl,
+  FormaSlider,
   FormaSwitch,
 } from '@/components/forma/ui';
 import { useFormaTheme } from '@/components/forma/theme-provider';
@@ -30,6 +31,7 @@ import {
   FormaSparkline,
   FormaTimeline,
   type FormaTimelineItem,
+  type FormaTreeIndentColor,
   type FormaTreeNode,
   FormaTreeView,
   FormaVirtualScroll,
@@ -318,6 +320,9 @@ export function TreeViewDemo({
   const [selectedIds, setSelectedIds] = useState<string[]>(['ws-read', 'ws-edit']);
   const [activeId, setActiveId] = useState<string | null>('ws-read');
   const [selectable, setSelectable] = useState(true);
+  const [indentLines, setIndentLines] = useState(true);
+  const [indentLinesColor, setIndentLinesColor] = useState<FormaTreeIndentColor>('accent');
+  const [indentLinesOpacity, setIndentLinesOpacity] = useState(70);
   const [loading, setLoading] = useState(false);
 
   const handleLazyLoad = async (node: FormaTreeNode): Promise<FormaTreeNode[]> => {
@@ -336,6 +341,7 @@ export function TreeViewDemo({
   selectable={${selectable}}
   selectedIds={selectedIds}
   onSelectChange={setSelectedIds}
+  indentLines={${indentLines}}${indentLines ? `\n  indentLinesColor="${indentLinesColor}"\n  indentLinesOpacity={${(indentLinesOpacity / 100).toFixed(2)}}` : ''}
   onLazyLoad={fetchChildNodes}
   defaultExpandedIds={['workspace']}
 />`;
@@ -352,6 +358,43 @@ export function TreeViewDemo({
             onChange={setSelectable}
             label="启用三态父子联动勾选"
           />
+          <FormaSwitch
+            checked={indentLines}
+            onChange={setIndentLines}
+            label="层级缩进参考线 (indentLines)"
+            description="清晰标识深层父子归属关系"
+          />
+          {indentLines && (
+            <>
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  参考线颜色 (indentLinesColor)
+                </span>
+                <div>
+                  <FormaSegmentedControl
+                    size="sm"
+                    value={indentLinesColor}
+                    onChange={setIndentLinesColor}
+                    options={[
+                      { value: 'zinc', label: '中性' },
+                      { value: 'accent', label: '主题' },
+                      { value: 'emerald', label: '翠绿' },
+                      { value: 'amber', label: '琥珀' },
+                    ]}
+                  />
+                </div>
+              </div>
+              <FormaSlider
+                label="参考线透明度"
+                min={20}
+                max={100}
+                step={5}
+                unit="%"
+                value={indentLinesOpacity}
+                onChange={setIndentLinesOpacity}
+              />
+            </>
+          )}
           <FormaSwitch checked={loading} onChange={setLoading} label="加载锁定态" />
           <div className="border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
             <p className="font-medium text-zinc-700 dark:text-zinc-300">
@@ -373,6 +416,9 @@ export function TreeViewDemo({
           activeId={activeId}
           onActivate={(node) => setActiveId(node.id)}
           defaultExpandedIds={['workspace', 'members']}
+          indentLines={indentLines}
+          indentLinesColor={indentLinesColor}
+          indentLinesOpacity={indentLinesOpacity / 100}
           onLazyLoad={handleLazyLoad}
           loading={loading}
         />
@@ -427,13 +473,25 @@ export function TimelineDemo({
   item: ComponentCatalogItem;
   Shell: VuetifyDemoShellComponent;
 }) {
-  const [align, setAlign] = useState<'left' | 'alternate' | 'compact'>('left');
+  const [align, setAlign] = useState<'left' | 'alternate' | 'compact'>('alternate');
+  const [alertNodeSide, setAlertNodeSide] = useState<'auto' | 'start' | 'end'>('auto');
   const [loading, setLoading] = useState(false);
+
+  const items = useMemo<FormaTimelineItem[]>(
+    () =>
+      RELEASE_TIMELINE.map((node) =>
+        node.id === 't4' && alertNodeSide !== 'auto'
+          ? { ...node, side: alertNodeSide }
+          : node
+      ),
+    [alertNodeSide]
+  );
 
   const code = `import { FormaTimeline } from '@/components/forma/vuetify-display';
 
+// 交替模式下，任意节点可通过 side: 'start' | 'end' 单独覆盖所在侧
 <FormaTimeline
-  items={RELEASE_TIMELINE}
+  items={${alertNodeSide === 'auto' ? 'RELEASE_TIMELINE' : `RELEASE_TIMELINE.map((n) => n.id === 't4' ? { ...n, side: '${alertNodeSide}' } : n)`}}
   align="${align}"${loading ? '\n  loading' : ''}
 />`;
 
@@ -462,13 +520,39 @@ export function TimelineDemo({
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                单节点定向归侧 (item.side)
+              </span>
+              {align !== 'alternate' && (
+                <span className="text-[11px] text-zinc-400">交替模式生效</span>
+              )}
+            </div>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={alertNodeSide}
+                onChange={(next) => {
+                  setAlertNodeSide(next);
+                  if (next !== 'auto' && align !== 'alternate') setAlign('alternate');
+                }}
+                options={[
+                  { value: 'auto', label: '自动交替' },
+                  { value: 'start', label: '固定左侧' },
+                  { value: 'end', label: '固定右侧' },
+                ]}
+              />
+            </div>
+          </div>
+
           <FormaSwitch checked={loading} onChange={setLoading} label="加载骨架态 (loading)" />
         </div>
       }
     >
       <div className="w-full max-w-2xl">
         <div className="rounded-[var(--forma-radius-lg)] border border-zinc-200/85 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-          <FormaTimeline items={RELEASE_TIMELINE} align={align} loading={loading} />
+          <FormaTimeline items={items} align={align} loading={loading} />
         </div>
       </div>
     </Shell>

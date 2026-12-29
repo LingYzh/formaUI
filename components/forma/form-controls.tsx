@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Loader2,
   Minus,
@@ -1650,6 +1651,9 @@ function roundToPrecision(n: number, precision: number | undefined, allowDecimal
   return Number(n.toFixed(p));
 }
 
+export type FormaNumberControlVariant = 'split' | 'stacked' | 'hidden';
+export type FormaOtpDensity = 'compact' | 'comfortable' | 'default';
+
 export function FormaNumberInput({
   label,
   required,
@@ -1660,8 +1664,10 @@ export function FormaNumberInput({
   max = 999999,
   step = 1,
   controls = true,
+  controlVariant,
   allowDecimal = true,
   precision,
+  decimalSeparator = '.',
   prefix,
   suffix,
   placeholder,
@@ -1680,8 +1686,12 @@ export function FormaNumberInput({
   max?: number;
   step?: number;
   controls?: boolean;
+  /** Vuetify 3.8+ VNumberInput controlVariant: split (-/+ on sides), stacked (up/down on right), or hidden */
+  controlVariant?: FormaNumberControlVariant;
   allowDecimal?: boolean;
   precision?: number;
+  /** Vuetify 3.9+ VNumberInput decimalSeparator: '.' or ',' */
+  decimalSeparator?: '.' | ',';
   prefix?: string;
   suffix?: string;
   placeholder?: string;
@@ -1696,6 +1706,10 @@ export function FormaNumberInput({
   const minusRipple = useRipple();
   const plusRipple = useRipple();
   const isLocked = disabled || loading;
+  const resolvedControlVariant: FormaNumberControlVariant =
+    controlVariant ?? (controls ? 'split' : 'hidden');
+  const showSplit = resolvedControlVariant === 'split';
+  const showStacked = resolvedControlVariant === 'stacked';
 
   const effectivePrecision = !allowDecimal
     ? 0
@@ -1719,16 +1733,17 @@ export function FormaNumberInput({
 
   const formattedIdleValue = useMemo(() => {
     if (!Number.isFinite(value)) return '';
-    if (!allowDecimal) return String(Math.round(value));
-    if (effectivePrecision !== undefined) {
-      return value.toFixed(effectivePrecision);
-    }
-    return String(value);
-  }, [allowDecimal, effectivePrecision, value]);
+    const base = !allowDecimal
+      ? String(Math.round(value))
+      : effectivePrecision !== undefined
+        ? value.toFixed(effectivePrecision)
+        : String(value);
+    return decimalSeparator === ',' ? base.replace('.', ',') : base;
+  }, [allowDecimal, decimalSeparator, effectivePrecision, value]);
 
   const handleInputChange = (raw: string) => {
-    // Allow negative sign only when min < 0
     const allowNeg = min < 0;
+    const normalized = decimalSeparator === ',' ? raw.replace(/,/g, '.') : raw;
     const pattern = allowDecimal
       ? allowNeg
         ? /^-?\d*\.?\d*$/
@@ -1737,17 +1752,17 @@ export function FormaNumberInput({
         ? /^-?\d*$/
         : /^\d*$/;
 
-    if (!pattern.test(raw)) return;
+    if (!pattern.test(normalized)) return;
 
-    // Enforce fractional digit precision while typing
-    if (allowDecimal && effectivePrecision !== undefined && raw.includes('.')) {
-      const decimals = raw.split('.')[1] ?? '';
+    if (allowDecimal && effectivePrecision !== undefined && normalized.includes('.')) {
+      const decimals = normalized.split('.')[1] ?? '';
       if (decimals.length > effectivePrecision) return;
     }
 
-    setDraft(raw);
-    if (raw === '' || raw === '-' || raw === '.' || raw === '-.') return;
-    const parsed = Number(raw);
+    const displayDraft = decimalSeparator === ',' ? normalized.replace('.', ',') : normalized;
+    setDraft(displayDraft);
+    if (normalized === '' || normalized === '-' || normalized === '.' || normalized === '-.') return;
+    const parsed = Number(normalized);
     if (!Number.isNaN(parsed) && Number.isFinite(parsed)) {
       onChange(roundToPrecision(parsed, effectivePrecision, allowDecimal));
     }
@@ -1770,6 +1785,7 @@ export function FormaNumberInput({
               : effectivePrecision !== undefined
                 ? ` · ${effectivePrecision}位小数`
                 : ''}
+            {allowDecimal && decimalSeparator === ',' ? ' · 逗号小数' : ''}
           </span>
         </div>
       )}
@@ -1784,7 +1800,7 @@ export function FormaNumberInput({
             : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600'
         )}
       >
-        <FormaHorizontalCollapse show={controls}>
+        <FormaHorizontalCollapse show={showSplit}>
           <button
             type="button"
             aria-label="减少数值"
@@ -1814,9 +1830,10 @@ export function FormaNumberInput({
             onChange={(e) => handleInputChange(e.target.value)}
             onBlur={() => {
               if (draft !== null) {
-                const parsed = Number(draft);
+                const normalized = decimalSeparator === ',' ? draft.replace(/,/g, '.') : draft;
+                const parsed = Number(normalized);
                 onChange(
-                  draft.trim() === '' || Number.isNaN(parsed)
+                  normalized.trim() === '' || Number.isNaN(parsed)
                     ? clampAndRound(min)
                     : clampAndRound(parsed)
                 );
@@ -1829,7 +1846,7 @@ export function FormaNumberInput({
             }}
             onKeyDown={(e) => {
               if (isLocked) return;
-              if (!allowDecimal && e.key === '.') {
+              if (!allowDecimal && (e.key === '.' || e.key === ',')) {
                 e.preventDefault();
                 return;
               }
@@ -1843,7 +1860,7 @@ export function FormaNumberInput({
             }}
             className={cn(
               'w-full min-w-0 bg-transparent font-mono text-sm tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed dark:text-zinc-100',
-              controls ? 'text-center' : 'text-left'
+              showSplit ? 'text-center' : 'text-left'
             )}
           />
           {loading ? (
@@ -1858,7 +1875,7 @@ export function FormaNumberInput({
           )}
         </div>
 
-        <FormaHorizontalCollapse show={controls}>
+        <FormaHorizontalCollapse show={showSplit}>
           <button
             type="button"
             aria-label="增加数值"
@@ -1872,6 +1889,29 @@ export function FormaNumberInput({
             <RippleLayer ripples={plusRipple.ripples} tone="neutral" />
             <Plus className="relative z-10 h-3.5 w-3.5" />
           </button>
+        </FormaHorizontalCollapse>
+
+        <FormaHorizontalCollapse show={showStacked}>
+          <div className="flex h-full w-8 shrink-0 flex-col border-l border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+            <button
+              type="button"
+              aria-label="增加数值"
+              disabled={isLocked || value >= max}
+              onClick={() => adjust(step)}
+              className="flex flex-1 items-center justify-center border-b border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-40 disabled:cursor-not-allowed dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
+            >
+              <ChevronUp className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="减少数值"
+              disabled={isLocked || value <= min}
+              onClick={() => adjust(-step)}
+              className="flex flex-1 items-center justify-center text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-40 disabled:cursor-not-allowed dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
+            >
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </div>
         </FormaHorizontalCollapse>
       </div>
 
@@ -1890,14 +1930,23 @@ export function FormaNumberInput({
 /*                                FormaOtpInput                               */
 /* -------------------------------------------------------------------------- */
 
+const OTP_DENSITY_CLASSES: Record<FormaOtpDensity, string> = {
+  compact: 'h-9 w-8 text-sm',
+  comfortable: 'h-10 w-9 text-[15px]',
+  default: 'h-11 w-10 text-base',
+};
+
 export function FormaOtpInput({
   label,
   required,
   length = 6,
   value,
   onChange,
+  onFinish,
   onBlur,
   masked = false,
+  divider,
+  density = 'default',
   disabled = false,
   loading = false,
   errorText,
@@ -1910,8 +1959,15 @@ export function FormaOtpInput({
   length?: 4 | 6;
   value: string;
   onChange: (next: string) => void;
+  /** Vuetify VOtpInput finish callback triggered once all slots are filled */
+  onFinish?: (code: string) => void;
   onBlur?: () => void;
+  /** Vuetify 3.12+ masked prop: obscure digits like password PIN */
   masked?: boolean;
+  /** Vuetify VOtpInput divider character inserted at the midpoint (e.g. '-' or '·') */
+  divider?: string;
+  /** Vuetify 3.12+ density prop */
+  density?: FormaOtpDensity;
   disabled?: boolean;
   loading?: boolean;
   errorText?: string;
@@ -1922,12 +1978,17 @@ export function FormaOtpInput({
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length }, (_, idx) => value[idx] ?? '');
   const isLocked = disabled || loading;
+  const midpoint = Math.floor(length / 2);
 
   const setCharAt = (index: number, char: string) => {
     if (isLocked) return;
     const arr = Array.from({ length }, (_, i) => value[i] ?? '');
     arr[index] = char;
-    onChange(arr.join('').slice(0, length));
+    const next = arr.join('').slice(0, length);
+    onChange(next);
+    if (next.length === length && !arr.includes('')) {
+      onFinish?.(next);
+    }
   };
 
   return (
@@ -1941,69 +2002,82 @@ export function FormaOtpInput({
 
       <div className="flex items-center gap-2">
         {digits.map((digit, index) => (
-          <input
-            key={index}
-            ref={(el) => {
-              inputsRef.current[index] = el;
-            }}
-            type={masked ? 'password' : 'text'}
-            disabled={isLocked}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={1}
-            aria-label={`第 ${index + 1} 位验证码`}
-            value={digit}
-            onChange={(e) => {
-              if (isLocked) return;
-              const cleaned = e.target.value.replace(/\D/g, '');
-              if (!cleaned) {
-                setCharAt(index, '');
-                return;
-              }
-              setCharAt(index, cleaned[cleaned.length - 1]);
-              if (index < length - 1) {
-                inputsRef.current[index + 1]?.focus();
-              }
-            }}
-            onKeyDown={(e) => {
-              if (isLocked) return;
-              if (e.key === 'Backspace') {
-                if (digit) {
-                  setCharAt(index, '');
-                } else if (index > 0) {
-                  setCharAt(index - 1, '');
-                  inputsRef.current[index - 1]?.focus();
-                }
-              } else if (e.key === 'ArrowLeft' && index > 0) {
-                inputsRef.current[index - 1]?.focus();
-              } else if (e.key === 'ArrowRight' && index < length - 1) {
-                inputsRef.current[index + 1]?.focus();
-              }
-            }}
-            onPaste={(e) => {
-              if (isLocked) return;
-              e.preventDefault();
-              const pasted = e.clipboardData
-                .getData('text')
-                .replace(/\D/g, '')
-                .slice(0, length);
-              if (!pasted) return;
-              onChange(pasted);
-              const focusIndex = Math.min(pasted.length, length - 1);
-              inputsRef.current[focusIndex]?.focus();
-            }}
-            onBlur={onBlur}
-            className={cn(
-              'h-11 w-10 rounded-[var(--forma-radius)] border bg-white p-0 pt-[1px] text-center font-mono text-base leading-none font-semibold tabular-nums text-zinc-900 transition-colors focus:border-[var(--forma-accent)] focus:ring-2 focus:ring-[var(--forma-accent-ring)] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:opacity-70 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/60',
-              errorText
-                ? 'border-red-500 dark:border-red-500/80'
-                : successText
-                  ? 'border-emerald-500 dark:border-emerald-500/80'
-                  : digit
-                    ? 'border-zinc-400 dark:border-zinc-600'
-                    : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'
+          <React.Fragment key={index}>
+            {divider && index === midpoint && (
+              <span
+                aria-hidden="true"
+                className="px-0.5 font-mono text-sm font-medium text-zinc-400 select-none dark:text-zinc-500"
+              >
+                {divider}
+              </span>
             )}
-          />
+            <input
+              ref={(el) => {
+                inputsRef.current[index] = el;
+              }}
+              type={masked ? 'password' : 'text'}
+              disabled={isLocked}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={1}
+              aria-label={`第 ${index + 1} 位验证码`}
+              value={digit}
+              onChange={(e) => {
+                if (isLocked) return;
+                const cleaned = e.target.value.replace(/\D/g, '');
+                if (!cleaned) {
+                  setCharAt(index, '');
+                  return;
+                }
+                setCharAt(index, cleaned[cleaned.length - 1]);
+                if (index < length - 1) {
+                  inputsRef.current[index + 1]?.focus();
+                }
+              }}
+              onKeyDown={(e) => {
+                if (isLocked) return;
+                if (e.key === 'Backspace') {
+                  if (digit) {
+                    setCharAt(index, '');
+                  } else if (index > 0) {
+                    setCharAt(index - 1, '');
+                    inputsRef.current[index - 1]?.focus();
+                  }
+                } else if (e.key === 'ArrowLeft' && index > 0) {
+                  inputsRef.current[index - 1]?.focus();
+                } else if (e.key === 'ArrowRight' && index < length - 1) {
+                  inputsRef.current[index + 1]?.focus();
+                }
+              }}
+              onPaste={(e) => {
+                if (isLocked) return;
+                e.preventDefault();
+                const pasted = e.clipboardData
+                  .getData('text')
+                  .replace(/\D/g, '')
+                  .slice(0, length);
+                if (!pasted) return;
+                onChange(pasted);
+                if (pasted.length === length) {
+                  onFinish?.(pasted);
+                }
+                const focusIndex = Math.min(pasted.length, length - 1);
+                inputsRef.current[focusIndex]?.focus();
+              }}
+              onBlur={onBlur}
+              className={cn(
+                'rounded-[var(--forma-radius)] border bg-white p-0 pt-[1px] text-center font-mono leading-none font-semibold tabular-nums text-zinc-900 transition-colors focus:border-[var(--forma-accent)] focus:ring-2 focus:ring-[var(--forma-accent-ring)] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:opacity-70 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/60',
+                OTP_DENSITY_CLASSES[density],
+                errorText
+                  ? 'border-red-500 dark:border-red-500/80'
+                  : successText
+                    ? 'border-emerald-500 dark:border-emerald-500/80'
+                    : digit
+                      ? 'border-zinc-400 dark:border-zinc-600'
+                      : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'
+              )}
+            />
+          </React.Fragment>
         ))}
         {loading && (
           <Loader2

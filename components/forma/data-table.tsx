@@ -127,6 +127,8 @@ export interface FormaDataTableProps {
   expandable?: boolean;
   /** Group visible rows by department or status */
   groupBy?: TableGroupBy;
+  /** Vuetify 3.10+ group-summary: show per-group aggregation footer row when grouped */
+  showGroupSummary?: boolean;
   /** Show column visibility toggle popover in the toolbar */
   showColumnConfig?: boolean;
   onRowAction?: (row: MemberRow) => void;
@@ -219,6 +221,7 @@ export function FormaDataTable({
   pinnedRight = ['actions'],
   expandable = true,
   groupBy = 'none',
+  showGroupSummary = true,
   showColumnConfig = true,
   onRowAction,
   onAddFirst,
@@ -244,6 +247,8 @@ export function FormaDataTable({
   const [internalPage, setInternalPage] = useState(pConfig?.defaultPage ?? 1);
   const [internalPageSize, setInternalPageSize] = useState(pConfig?.defaultPageSize ?? 5);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const lastSelectedIdRef = useRef<string | null>(null);
+  const shiftPressedRef = useRef(false);
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const [hiddenColumns, setHiddenColumns] = useState<TableColumnKey[]>([]);
@@ -485,11 +490,29 @@ export function FormaDataTable({
     }
   };
 
-  const toggleOne = (id: string) => {
+  const toggleOne = (id: string, useShiftRange = false) => {
     if (isBusy) return;
+    if (useShiftRange && lastSelectedIdRef.current) {
+      const anchorIdx = visibleRows.findIndex((r) => r.id === lastSelectedIdRef.current);
+      const targetIdx = visibleRows.findIndex((r) => r.id === id);
+      if (anchorIdx !== -1 && targetIdx !== -1) {
+        const start = Math.min(anchorIdx, targetIdx);
+        const end = Math.max(anchorIdx, targetIdx);
+        const rangeIds = visibleRows.slice(start, end + 1).map((r) => r.id);
+        const shouldSelect = !selectedIds.includes(id);
+        setSelectedIds((prev) =>
+          shouldSelect
+            ? Array.from(new Set([...prev, ...rangeIds]))
+            : prev.filter((item) => !rangeIds.includes(item))
+        );
+        lastSelectedIdRef.current = id;
+        return;
+      }
+    }
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+    lastSelectedIdRef.current = id;
   };
 
   const renderSortIcon = (col: TableSortField) => {
@@ -752,11 +775,22 @@ export function FormaDataTable({
         );
       case 'selection':
         return (
-          <td key={key} style={sticky.style} className={cn('px-3.5', cellPy, sticky.className)}>
+          <td
+            key={key}
+            style={sticky.style}
+            onPointerDownCapture={(e) => {
+              shiftPressedRef.current = e.shiftKey;
+            }}
+            className={cn('px-3.5', cellPy, sticky.className)}
+          >
             <FormaCheckbox
               checked={isSelected}
               disabled={isBusy}
-              onChange={() => toggleOne(row.id)}
+              onChange={() => {
+                const useShift = shiftPressedRef.current;
+                shiftPressedRef.current = false;
+                toggleOne(row.id, useShift);
+              }}
             />
           </td>
         );
@@ -1026,14 +1060,22 @@ export function FormaDataTable({
 
       {/* Selection summary bar */}
       <FormaPresenceCollapse show={viewState === 'populated' && selectedIds.length > 0}>
-        <div className="flex items-center justify-between border-b border-zinc-200 bg-[var(--forma-accent-soft)] px-4 py-2 text-xs text-zinc-800 dark:border-zinc-800 dark:text-zinc-200">
-          <span className="font-mono tabular-nums">
-            已跨页选择 {selectedIds.length} 位成员
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-[var(--forma-accent-soft)] px-4 py-2 text-xs text-zinc-800 dark:border-zinc-800 dark:text-zinc-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono tabular-nums font-medium">
+              已跨页选择 {selectedIds.length} 位成员
+            </span>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              · 按住 Shift 点击复选框可连续区间多选
+            </span>
+          </div>
           <button
             type="button"
             disabled={isBusy}
-            onClick={() => setSelectedIds([])}
+            onClick={() => {
+              setSelectedIds([]);
+              lastSelectedIdRef.current = null;
+            }}
             className="font-medium text-[var(--forma-accent)] hover:underline disabled:opacity-50 cursor-pointer"
           >
             取消选择
@@ -1196,6 +1238,9 @@ export function FormaDataTable({
                   return Array.from(groupMap.entries()).map(([groupName, groupRows]) => {
                     const isCollapsed = collapsedGroups.includes(groupName);
                     const totalCommits = groupRows.reduce((s, r) => s + r.commits, 0);
+                    const activeCount = groupRows.filter((r) => r.status === 'active').length;
+                    const avgCommits =
+                      groupRows.length > 0 ? Math.round(totalCommits / groupRows.length) : 0;
                     return (
                       <React.Fragment key={`grp-${groupName}`}>
                         <tr className="bg-zinc-100/75 dark:bg-zinc-900/90">
@@ -1227,6 +1272,28 @@ export function FormaDataTable({
                           </td>
                         </tr>
                         {!isCollapsed && groupRows.map(renderDataRow)}
+                        {!isCollapsed && showGroupSummary && (
+                          <tr className="bg-zinc-50/70 text-[11px] text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
+                            <td
+                              colSpan={columnLayout.ordered.length}
+                              className="px-4 py-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-3">
+                                <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                                  分组汇总 · {groupName}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+                                  <span>成员 {groupRows.length} 人</span>
+                                  <span>已启用 {activeCount}/{groupRows.length}</span>
+                                  <span>总提交 {totalCommits} 次</span>
+                                  <span className="text-[var(--forma-accent)]">
+                                    人均 {avgCommits} 次
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                       </React.Fragment>
                     );
                   });

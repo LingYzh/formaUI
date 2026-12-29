@@ -210,6 +210,8 @@ export interface FormaMenuProps {
   trigger: React.ReactNode;
   items: FormaMenuEntry[];
   align?: 'start' | 'end';
+  /** Vuetify VMenu openOnHover: reveal menu on pointer hover as well as click */
+  openOnHover?: boolean;
   loading?: boolean;
   className?: string;
 }
@@ -218,11 +220,22 @@ export function FormaMenu({
   trigger,
   items,
   align = 'start',
+  openOnHover = false,
   loading = false,
   className,
 }: FormaMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearHoverTimer, []);
 
   useEffect(() => {
     if (!open) return;
@@ -234,7 +247,20 @@ export function FormaMenu({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+    <div
+      ref={rootRef}
+      onMouseEnter={() => {
+        if (!openOnHover || loading) return;
+        clearHoverTimer();
+        setOpen(true);
+      }}
+      onMouseLeave={() => {
+        if (!openOnHover) return;
+        clearHoverTimer();
+        hoverTimerRef.current = window.setTimeout(() => setOpen(false), 150);
+      }}
+      className={cn('relative inline-flex', className)}
+    >
       <div
         onClick={() => {
           if (!loading) setOpen((prev) => !prev);

@@ -255,7 +255,7 @@ const INITIAL_FILES: FormaUploadFile[] = [
   },
   {
     id: 'seed-2',
-    name: 'design-guidelines-2026.pdf',
+    name: 'forma-enterprise-design-guidelines-2026-final.pdf',
     size: 1_840_000,
     type: 'application/pdf',
     status: 'error',
@@ -273,15 +273,17 @@ export function FileUploadDemo({
 }) {
   const [files, setFiles] = useState<FormaUploadFile[]>(INITIAL_FILES);
   const [variant, setVariant] = useState<'dropzone' | 'input'>('dropzone');
+  const [truncateLength, setTruncateLength] = useState<number>(28);
+  const [strictTypeFilter, setStrictTypeFilter] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const injectMockUpload = () => {
     const id = `mock-${Date.now()}`;
     const newFile: FormaUploadFile = {
       id,
-      name: `release-bundle-${Math.floor(100 + Math.random() * 899)}.tsx`,
+      name: `forma-release-bundle-artifacts-v3.${Math.floor(10 + Math.random() * 89)}.json`,
       size: Math.round(120_000 + Math.random() * 2_400_000),
-      type: 'text/typescript',
+      type: 'application/json',
       status: 'uploading',
       progress: 18,
     };
@@ -306,7 +308,7 @@ export function FileUploadDemo({
   files={files}
   onChange={setFiles}
   maxFiles={6}
-  maxSizeMB={10}${loading ? '\n  loading' : ''}
+  maxSizeMB={10}${truncateLength > 0 ? `\n  truncateLength={${truncateLength}}` : ''}${strictTypeFilter ? `\n  filterByType={['image/*', '.pdf', '.json']}` : ''}${loading ? '\n  loading' : ''}
 />`;
 
   return (
@@ -332,6 +334,32 @@ export function FileUploadDemo({
               />
             </div>
           </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              长文件名中间省略 (truncateLength)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={String(truncateLength)}
+                onChange={(v) => setTruncateLength(Number(v))}
+                options={[
+                  { value: '0', label: '不截断' },
+                  { value: '20', label: '20' },
+                  { value: '28', label: '28' },
+                  { value: '40', label: '40' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <FormaSwitch
+            checked={strictTypeFilter}
+            onChange={setStrictTypeFilter}
+            label="按类型拦截过滤 (filterByType)"
+            description="开启后仅允许 image/*、.pdf 与 .json 文件"
+          />
 
           <FormaSwitch
             checked={loading}
@@ -372,8 +400,10 @@ export function FileUploadDemo({
           onChange={setFiles}
           maxFiles={6}
           maxSizeMB={10}
+          truncateLength={truncateLength > 0 ? truncateLength : undefined}
+          filterByType={strictTypeFilter ? ['image/*', '.pdf', '.json'] : undefined}
           loading={loading}
-          helperText="支持多文件拖拽、本地图片自动生成缩略图、超限拦截与失败项一键重试。"
+          helperText="支持长文件名保留扩展名智能截断、类型白名单拦截、缩略图预览与失败项一键重试。"
         />
       </div>
     </Shell>
@@ -633,9 +663,12 @@ export function RatingDemo({
 /* -------------------------------------------------------------------------- */
 
 const SERVICE_OPTIONS: AutocompleteOption[] = [
+  { value: '__hdr-edge', label: '边缘网关与身份服务', itemType: 'subheader' },
   { value: 'gateway-cn', label: 'API Gateway · 华东节点', meta: 'gateway.cn-east.forma.internal' },
   { value: 'auth-sso', label: 'Auth SSO 统一身份认证', meta: 'OAuth 2.1 / Passkey' },
   { value: 'design-cdn', label: 'Design Tokens Edge CDN', meta: '全局边缘缓存 · 18ms' },
+  { value: '__div-1', label: '', itemType: 'divider' },
+  { value: '__hdr-core', label: '业务核心与检索审计', itemType: 'subheader' },
   { value: 'billing-core', label: 'Billing 计费与额度引擎', meta: 'Stripe / Alipay 结算' },
   { value: 'realtime-ws', label: 'Realtime 协同通道服务', meta: 'WebSocket Cluster' },
   { value: 'audit-log', label: 'AuditLog 合规审计归档', meta: '不可变日志存储' },
@@ -662,23 +695,29 @@ export function AutocompleteComboboxDemo({
   const [selectedService, setSelectedService] = useState('design-cdn');
   const [comboValues, setComboValues] = useState<string[]>(['Next.js 15', 'Tailwind v4']);
   const [asyncDelay, setAsyncDelay] = useState(280);
+  const [showMenuSlots, setShowMenuSlots] = useState(true);
   const [loading, setLoading] = useState(false);
 
   const code = `import { FormaAutocomplete, FormaCombobox } from '@/components/forma/vuetify-inputs';
 
+// options 支持 itemType: 'subheader' | 'divider' 分组与多关键词分词高亮
 <FormaAutocomplete
   label="远程微服务检索 (Autocomplete)"
   options={SERVICE_OPTIONS}
   value={selectedService}
   onChange={setSelectedService}
-  asyncDelayMs={${asyncDelay}}
+  asyncDelayMs={${asyncDelay}}${
+    showMenuSlots
+      ? `\n  menuHeader={<span>共 7 个可用微服务节点</span>}\n  menuFooter={<span>支持空格分隔多词匹配高亮 · ↑↓ 跳过分组标题</span>}`
+      : ''
+  }
 />
 
 <FormaCombobox
   label="技术能力标签 (Combobox · 支持回车新建)"
   suggestions={TAG_SUGGESTIONS}
   values={comboValues}
-  onChange={setComboValues}
+  onChange={setComboValues}${showMenuSlots ? '\n  menuHeader={<span>推荐技术栈预设</span>}' : ''}
 />`;
 
   return (
@@ -706,6 +745,12 @@ export function AutocompleteComboboxDemo({
             </div>
           </div>
           <FormaSwitch
+            checked={showMenuSlots}
+            onChange={setShowMenuSlots}
+            label="菜单首尾插槽 (menuHeader / Footer)"
+            description="在下拉浮层顶部与底部固定统计摘要或快捷操作栏"
+          />
+          <FormaSwitch
             checked={loading}
             onChange={setLoading}
             label="加载锁定态 (loading)"
@@ -721,7 +766,23 @@ export function AutocompleteComboboxDemo({
           onChange={setSelectedService}
           asyncDelayMs={asyncDelay}
           loading={loading}
-          helperText="支持关键词高亮匹配、异步加载态与键盘 ↑↓ / Enter 快捷选择。"
+          menuHeader={
+            showMenuSlots ? (
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>服务目录（含分组标题与分割线）</span>
+                <span className="font-mono text-zinc-400">7 个节点</span>
+              </div>
+            ) : undefined
+          }
+          menuFooter={
+            showMenuSlots ? (
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>试试输入「gateway 节点」体验多词高亮</span>
+                <span className="font-mono text-zinc-400">↑↓ / Enter</span>
+              </div>
+            ) : undefined
+          }
+          helperText="支持空格分隔多关键词高亮、分组小标题 (subheader) 与菜单首尾插槽。"
         />
 
         <FormaCombobox
@@ -730,6 +791,30 @@ export function AutocompleteComboboxDemo({
           values={comboValues}
           onChange={setComboValues}
           loading={loading}
+          menuHeader={
+            showMenuSlots ? (
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>已选 {comboValues.length} 项标签</span>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setComboValues([]);
+                  }}
+                  className="font-medium text-[var(--forma-accent)] hover:underline cursor-pointer"
+                >
+                  清空全部
+                </button>
+              </div>
+            ) : undefined
+          }
+          menuFooter={
+            showMenuSlots ? (
+              <span className="text-[11px] text-zinc-500">
+                输入任意自定义词并按 Enter 立即创建标签
+              </span>
+            ) : undefined
+          }
           helperText="既可从下拉列表勾选预设，也可直接键入任意新词并按 Enter 创建。"
         />
       </div>
@@ -751,6 +836,7 @@ export function MenuContextDemo({
   const { toast } = useFormaTheme();
   const [showGrid, setShowGrid] = useState(true);
   const [snapToPx, setSnapToPx] = useState(true);
+  const [openOnHover, setOpenOnHover] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const menuItems: FormaMenuEntry[] = [
@@ -815,7 +901,7 @@ export function MenuContextDemo({
 
   const code = `import { FormaMenu, FormaContextMenu } from '@/components/forma/vuetify-overlays';
 
-<FormaMenu
+<FormaMenu${openOnHover ? '\n  openOnHover' : ''}
   trigger={<FormaButton variant="outline">更多操作</FormaButton>}
   items={menuItems}
 />
@@ -832,6 +918,12 @@ export function MenuContextDemo({
       controls={
         <div className="space-y-4">
           <FormaSwitch
+            checked={openOnHover}
+            onChange={setOpenOnHover}
+            label="悬停自动展开 (openOnHover)"
+            description="鼠标滑过触发按钮即刻展开菜单，移出延迟 150ms 平滑收起"
+          />
+          <FormaSwitch
             checked={loading}
             onChange={setLoading}
             label="菜单加载锁定 (loading)"
@@ -847,6 +939,7 @@ export function MenuContextDemo({
         <div className="flex flex-wrap items-center gap-3">
           <FormaMenu
             items={menuItems}
+            openOnHover={openOnHover}
             loading={loading}
             trigger={
               <FormaButton
@@ -854,7 +947,7 @@ export function MenuContextDemo({
                 loading={loading}
                 rightIcon={<MoreHorizontal className="h-4 w-4" />}
               >
-                打开标准动作菜单 (支持 ↑↓ 键盘与子菜单)
+                {openOnHover ? '悬停打开动作菜单 (openOnHover)' : '打开标准动作菜单 (支持 ↑↓ 键盘与子菜单)'}
               </FormaButton>
             }
           />

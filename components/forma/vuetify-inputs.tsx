@@ -60,6 +60,10 @@ export interface FormaFileUploadProps {
   multiple?: boolean;
   maxFiles?: number;
   maxSizeMB?: number;
+  /** Vuetify 3.10+ truncateLength: smart middle-truncate long filenames preserving extension */
+  truncateLength?: number;
+  /** Vuetify 3.10+ filterByType: MIME types or extensions (e.g. ['image/*', '.pdf']) */
+  filterByType?: string[];
   disabled?: boolean;
   readOnly?: boolean;
   loading?: boolean;
@@ -74,6 +78,32 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function truncateMiddleFilename(name: string, maxLen?: number): string {
+  if (!maxLen || maxLen < 8 || name.length <= maxLen) return name;
+  const dotIndex = name.lastIndexOf('.');
+  const hasExt = dotIndex > 0 && name.length - dotIndex <= 8;
+  const ext = hasExt ? name.slice(dotIndex) : '';
+  const stem = hasExt ? name.slice(0, dotIndex) : name;
+  const budget = Math.max(4, maxLen - ext.length - 1);
+  const head = Math.ceil(budget * 0.62);
+  const tail = Math.max(2, budget - head);
+  if (stem.length <= head + tail) return name;
+  return `${stem.slice(0, head)}…${stem.slice(-tail)}${ext}`;
+}
+
+function matchesFileFilter(file: { name: string; type: string }, filters: string[]): boolean {
+  if (filters.length === 0) return true;
+  const lowerName = file.name.toLowerCase();
+  const lowerType = (file.type || '').toLowerCase();
+  return filters.some((raw) => {
+    const rule = raw.trim().toLowerCase();
+    if (!rule) return true;
+    if (rule.startsWith('.')) return lowerName.endsWith(rule);
+    if (rule.endsWith('/*')) return lowerType.startsWith(rule.slice(0, -1));
+    return lowerType === rule;
+  });
 }
 
 function getFileIcon(mime: string, name: string) {
@@ -91,6 +121,8 @@ export function FormaFileUpload({
   multiple = true,
   maxFiles = 6,
   maxSizeMB = 10,
+  truncateLength,
+  filterByType,
   disabled,
   readOnly,
   loading,
@@ -167,6 +199,10 @@ export function FormaFileUpload({
     let rejectedReason: string | null = null;
 
     for (const file of incoming.slice(0, availableSlots)) {
+      if (filterByType && filterByType.length > 0 && !matchesFileFilter(file, filterByType)) {
+        rejectedReason = `「${file.name}」不符合允许的文件类型（${filterByType.join(', ')}）`;
+        continue;
+      }
       if (file.size > maxBytes) {
         rejectedReason = `「${file.name}」超出单文件 ${maxSizeMB}MB 上限`;
         continue;
@@ -373,8 +409,11 @@ export function FormaFileUpload({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          {file.name}
+                        <p
+                          title={file.name}
+                          className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100"
+                        >
+                          {truncateMiddleFilename(file.name, truncateLength)}
                         </p>
                         <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
                           {formatBytes(file.size)}
@@ -876,22 +915,62 @@ export interface AutocompleteOption {
   value: string;
   label: string;
   meta?: string;
+  /** Vuetify 3.9+ item-type: native subheaders & dividers inside dropdown items */
+  itemType?: 'item' | 'subheader' | 'divider';
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitSearchTerms(query: string): string[] {
+  return Array.from(
+    new Set(
+      query
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.length - a.length);
+}
+
+/**
+ * Vuetify 3.8+ multi-match text highlighter: highlights all space-separated
+ * keyword tokens across every occurrence in the target text.
+ */
 function HighlightMatch({ text, query }: { text: string; query: string }) {
-  const q = query.trim();
-  if (!q) return <>{text}</>;
-  const idx = text.toLowerCase().indexOf(q.toLowerCase());
-  if (idx === -1) return <>{text}</>;
+  const terms = splitSearchTerms(query);
+  if (terms.length === 0) return <>{text}</>;
+  const regex = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  const parts = text.split(regex);
+  if (parts.length === 1) return <>{text}</>;
+  const lowerTerms = new Set(terms.map((t) => t.toLowerCase()));
   return (
     <>
-      {text.slice(0, idx)}
-      <mark className="rounded-[2px] bg-[var(--forma-accent-soft)] px-0.5 font-semibold text-[var(--forma-accent)]">
-        {text.slice(idx, idx + q.length)}
-      </mark>
-      {text.slice(idx + q.length)}
+      {parts.map((part, i) =>
+        lowerTerms.has(part.toLowerCase()) ? (
+          <mark
+            key={i}
+            className="rounded-[2px] bg-[var(--forma-accent-soft)] px-0.5 font-semibold text-[var(--forma-accent)]"
+          >
+            {part}
+          </mark>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
     </>
   );
+}
+
+function filterAutocompleteOptions(options: AutocompleteOption[], rawQuery: string) {
+  const terms = splitSearchTerms(rawQuery).map((t) => t.toLowerCase());
+  if (terms.length === 0) return options;
+  return options.filter((o) => {
+    if (o.itemType === 'subheader' || o.itemType === 'divider') return false;
+    const haystack = `${o.label} ${o.meta ?? ''}`.toLowerCase();
+    return terms.every((t) => haystack.includes(t));
+  });
 }
 
 export interface FormaAutocompleteProps {
@@ -902,6 +981,10 @@ export interface FormaAutocompleteProps {
   placeholder?: string;
   /** Optional simulated async search latency in ms (e.g. 280) */
   asyncDelayMs?: number;
+  /** Vuetify 3.12+ menu-header slot */
+  menuHeader?: React.ReactNode;
+  /** Vuetify 3.12+ menu-footer slot */
+  menuFooter?: React.ReactNode;
   clearable?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
@@ -916,8 +999,10 @@ export function FormaAutocomplete({
   options,
   value,
   onChange,
-  placeholder = '输入关键词触发实时联想...',
+  placeholder = '输入关键词触发实时联想（支持空格多词匹配）...',
   asyncDelayMs = 260,
+  menuHeader,
+  menuFooter,
   clearable = true,
   disabled,
   readOnly,
@@ -936,7 +1021,10 @@ export function FormaAutocomplete({
   const isLocked = resolvedDisabled || resolvedLoading || resolvedReadOnly;
 
   const selectedOption = useMemo(
-    () => options.find((o) => o.value === value),
+    () =>
+      options.find(
+        (o) => (o.itemType ?? 'item') === 'item' && o.value === value
+      ),
     [options, value]
   );
 
@@ -960,27 +1048,16 @@ export function FormaAutocomplete({
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const syncFiltered = useMemo(() => {
-    const q = draftQuery.trim().toLowerCase();
-    return options.filter(
-      (o) =>
-        !q ||
-        o.label.toLowerCase().includes(q) ||
-        (o.meta?.toLowerCase().includes(q) ?? false)
-    );
-  }, [draftQuery, options]);
+  const syncFiltered = useMemo(
+    () => filterAutocompleteOptions(options, draftQuery),
+    [draftQuery, options]
+  );
 
   useEffect(() => {
     if (!open || asyncDelayMs <= 0) return;
     const targetQuery = draftQuery;
     const timer = window.setTimeout(() => {
-      const q = targetQuery.trim().toLowerCase();
-      const next = options.filter(
-        (o) =>
-          !q ||
-          o.label.toLowerCase().includes(q) ||
-          (o.meta?.toLowerCase().includes(q) ?? false)
-      );
+      const next = filterAutocompleteOptions(options, targetQuery);
       setAsyncResultState({ resolvedQuery: targetQuery, items: next });
       setActiveIndex(0);
     }, asyncDelayMs);
@@ -990,7 +1067,11 @@ export function FormaAutocomplete({
 
   const searching = open && asyncDelayMs > 0 && asyncResultState.resolvedQuery !== draftQuery;
   const results = asyncDelayMs <= 0 ? syncFiltered : asyncResultState.items;
-  const clampedActiveIndex = Math.min(activeIndex, Math.max(0, results.length - 1));
+  const selectableResults = useMemo(
+    () => results.filter((o) => (o.itemType ?? 'item') === 'item'),
+    [results]
+  );
+  const clampedActiveIndex = Math.min(activeIndex, Math.max(0, selectableResults.length - 1));
 
   const selectOption = (opt: AutocompleteOption) => {
     onChange(opt.value);
@@ -1034,13 +1115,13 @@ export function FormaAutocomplete({
             if (!open) return;
             if (e.key === 'ArrowDown') {
               e.preventDefault();
-              setActiveIndex((i) => Math.min(results.length - 1, i + 1));
+              setActiveIndex((i) => Math.min(selectableResults.length - 1, i + 1));
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setActiveIndex((i) => Math.max(0, i - 1));
-            } else if (e.key === 'Enter' && results[clampedActiveIndex]) {
+            } else if (e.key === 'Enter' && selectableResults[clampedActiveIndex]) {
               e.preventDefault();
-              selectOption(results[clampedActiveIndex]);
+              selectOption(selectableResults[clampedActiveIndex]);
             } else if (e.key === 'Escape') {
               setOpen(false);
             }
@@ -1089,52 +1170,86 @@ export function FormaAutocomplete({
             transition={{ duration: 0.14 }}
             className="absolute top-full left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-[var(--forma-radius)] border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
           >
+            {menuHeader && (
+              <div className="border-b border-zinc-100 bg-zinc-50/70 px-3 py-2 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+                {menuHeader}
+              </div>
+            )}
             <FormaScrollArea axis="y" size="sm" viewportClassName="max-h-56 p-1">
               {searching ? (
                 <div className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-500">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--forma-accent)]" />
                   <span>正在检索远程候选项...</span>
                 </div>
-              ) : results.length === 0 ? (
+              ) : selectableResults.length === 0 ? (
                 <div className="py-6 text-center text-xs text-zinc-500">
                   未找到与「{draftQuery}」匹配的候选项
                 </div>
               ) : (
-                results.map((opt, idx) => {
-                  const selected = opt.value === value;
-                  const active = idx === clampedActiveIndex;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onClick={() => selectOption(opt)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-[var(--forma-radius-sm)] px-2.5 py-2 text-left text-xs transition-colors cursor-pointer',
-                        active
-                          ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50'
-                          : 'text-zinc-700 dark:text-zinc-300',
-                        selected && 'font-medium text-[var(--forma-accent)]'
-                      )}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate">
-                          <HighlightMatch text={opt.label} query={draftQuery} />
+                (() => {
+                  let selectableIdx = -1;
+                  return results.map((opt) => {
+                    if (opt.itemType === 'divider') {
+                      return (
+                        <div
+                          key={opt.value}
+                          role="separator"
+                          className="my-1 h-px bg-zinc-100 dark:bg-zinc-800"
+                        />
+                      );
+                    }
+                    if (opt.itemType === 'subheader') {
+                      return (
+                        <div
+                          key={opt.value}
+                          className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider uppercase text-zinc-400 dark:text-zinc-500"
+                        >
+                          {opt.label}
                         </div>
-                        {opt.meta && (
-                          <div className="truncate text-[11px] text-zinc-400">
-                            <HighlightMatch text={opt.meta} query={draftQuery} />
-                          </div>
+                      );
+                    }
+                    selectableIdx += 1;
+                    const currentSelectableIdx = selectableIdx;
+                    const selected = opt.value === value;
+                    const active = currentSelectableIdx === clampedActiveIndex;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onMouseEnter={() => setActiveIndex(currentSelectableIdx)}
+                        onClick={() => selectOption(opt)}
+                        className={cn(
+                          'flex w-full items-center justify-between gap-2 rounded-[var(--forma-radius-sm)] px-2.5 py-2 text-left text-xs transition-colors cursor-pointer',
+                          active
+                            ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50'
+                            : 'text-zinc-700 dark:text-zinc-300',
+                          selected && 'font-medium text-[var(--forma-accent)]'
                         )}
-                      </div>
-                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--forma-accent)]" />}
-                    </button>
-                  );
-                })
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate">
+                            <HighlightMatch text={opt.label} query={draftQuery} />
+                          </div>
+                          {opt.meta && (
+                            <div className="truncate text-[11px] text-zinc-400">
+                              <HighlightMatch text={opt.meta} query={draftQuery} />
+                            </div>
+                          )}
+                        </div>
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--forma-accent)]" />}
+                      </button>
+                    );
+                  });
+                })()
               )}
             </FormaScrollArea>
+            {menuFooter && (
+              <div className="border-t border-zinc-100 bg-zinc-50/70 px-3 py-2 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+                {menuFooter}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -1151,6 +1266,10 @@ export interface FormaComboboxProps {
   onChange: (next: string[]) => void;
   placeholder?: string;
   maxItems?: number;
+  /** Vuetify 3.12+ menu-header slot */
+  menuHeader?: React.ReactNode;
+  /** Vuetify 3.12+ menu-footer slot */
+  menuFooter?: React.ReactNode;
   disabled?: boolean;
   readOnly?: boolean;
   loading?: boolean;
@@ -1165,6 +1284,8 @@ export function FormaCombobox({
   onChange,
   placeholder = '选择预设或输入后回车新建...',
   maxItems = 8,
+  menuHeader,
+  menuFooter,
   disabled,
   readOnly,
   loading,
@@ -1191,10 +1312,12 @@ export function FormaCombobox({
   }, []);
 
   const filtered = useMemo(() => {
-    const q = draft.trim().toLowerCase();
-    return suggestions.filter(
-      (s) => !q || s.toLowerCase().includes(q)
-    );
+    const terms = splitSearchTerms(draft).map((t) => t.toLowerCase());
+    if (terms.length === 0) return suggestions;
+    return suggestions.filter((s) => {
+      const lower = s.toLowerCase();
+      return terms.every((t) => lower.includes(t));
+    });
   }, [suggestions, draft]);
 
   const trimmed = draft.trim();
@@ -1302,44 +1425,56 @@ export function FormaCombobox({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="absolute top-full left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-[var(--forma-radius)] border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+            className="absolute top-full left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-[var(--forma-radius)] border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
           >
-            {canCreate && (
-              <button
-                type="button"
-                onClick={() => toggleVal(trimmed)}
-                className="mb-1 flex w-full items-center gap-2 rounded-[var(--forma-radius-sm)] bg-[var(--forma-accent-soft)] px-2.5 py-2 text-left text-xs font-medium text-[var(--forma-accent)] transition-colors hover:opacity-90 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span>回车新建自定义条目「{trimmed}」</span>
-              </button>
+            {menuHeader && (
+              <div className="border-b border-zinc-100 bg-zinc-50/70 px-3 py-2 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+                {menuHeader}
+              </div>
             )}
-            <FormaScrollArea axis="y" size="sm" viewportClassName="max-h-48">
-              {filtered.map((s) => {
-                const picked = values.includes(s);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => toggleVal(s)}
-                    className={cn(
-                      'flex w-full items-center justify-between rounded-[var(--forma-radius-sm)] px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer',
-                      picked
-                        ? 'font-medium text-[var(--forma-accent)]'
-                        : 'text-zinc-700 dark:text-zinc-300'
-                    )}
-                  >
-                    <span>
-                      <HighlightMatch text={s} query={draft} />
-                    </span>
-                    {picked && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                );
-              })}
-              {filtered.length === 0 && !canCreate && (
-                <div className="py-4 text-center text-xs text-zinc-400">暂无更多候选项</div>
+            <div className="p-1">
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={() => toggleVal(trimmed)}
+                  className="mb-1 flex w-full items-center gap-2 rounded-[var(--forma-radius-sm)] bg-[var(--forma-accent-soft)] px-2.5 py-2 text-left text-xs font-medium text-[var(--forma-accent)] transition-colors hover:opacity-90 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span>回车新建自定义条目「{trimmed}」</span>
+                </button>
               )}
-            </FormaScrollArea>
+              <FormaScrollArea axis="y" size="sm" viewportClassName="max-h-48">
+                {filtered.map((s) => {
+                  const picked = values.includes(s);
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => toggleVal(s)}
+                      className={cn(
+                        'flex w-full items-center justify-between rounded-[var(--forma-radius-sm)] px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer',
+                        picked
+                          ? 'font-medium text-[var(--forma-accent)]'
+                          : 'text-zinc-700 dark:text-zinc-300'
+                      )}
+                    >
+                      <span>
+                        <HighlightMatch text={s} query={draft} />
+                      </span>
+                      {picked && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  );
+                })}
+                {filtered.length === 0 && !canCreate && (
+                  <div className="py-4 text-center text-xs text-zinc-400">暂无更多候选项</div>
+                )}
+              </FormaScrollArea>
+            </div>
+            {menuFooter && (
+              <div className="border-t border-zinc-100 bg-zinc-50/70 px-3 py-2 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+                {menuFooter}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

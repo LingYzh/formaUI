@@ -596,6 +596,7 @@ export function ProgressDemo({
   const [size, setSize] = useState<FormaProgressSize>('md');
   const [labelPos, setLabelPos] = useState<'top' | 'right' | 'inside'>('top');
   const [stepsCount, setStepsCount] = useState<number>(8);
+  const [chunkGap, setChunkGap] = useState<'none' | 'sm' | 'md'>('sm');
   const [striped, setStriped] = useState(true);
   const [indeterminate, setIndeterminate] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -623,15 +624,15 @@ export function ProgressDemo({
 {/* 2. 双层缓冲进度 */}
 <FormaMultiProgress variant="buffer" value={${value}} bufferValue={${Math.min(100, value + 18)}} />
 
-{/* 3. 分段步进进度 */}
-<FormaMultiProgress variant="steps" steps={${stepsCount}} value={${value}} />
+{/* 3. 分段步进进度 (可调分块间隙 chunkGap) */}
+<FormaMultiProgress variant="steps" steps={${stepsCount}} chunkGap="${chunkGap}" value={${value}} />
 
 {/* 4. 环形 & 270° 仪表盘圆弧 */}
 <FormaMultiProgress variant="circle" value={${value}} status="${status}" />
 <FormaMultiProgress variant="dashboard" value={${value}} status="${status}" />
 
-{/* 5. 多段占比条 */}
-<FormaMultiProgress variant="multi" segments={STORAGE_SEGMENTS} />`;
+{/* 5. 多段占比条 (支持独立分块间隙) */}
+<FormaMultiProgress variant="multi" chunkGap="${chunkGap}" segments={STORAGE_SEGMENTS} />`;
 
   const controls = (
     <div className="space-y-4">
@@ -721,6 +722,24 @@ export function ProgressDemo({
         </div>
       </div>
 
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+          分块独立间隙 (chunkGap)
+        </span>
+        <div>
+          <FormaSegmentedControl
+            size="sm"
+            value={chunkGap}
+            onChange={(v: 'none' | 'sm' | 'md') => setChunkGap(v)}
+            options={[
+              { value: 'none', label: '贴合' },
+              { value: 'sm', label: '标准' },
+              { value: 'md', label: '宽距' },
+            ]}
+          />
+        </div>
+      </div>
+
       <FormaSwitch
         checked={striped}
         onChange={setStriped}
@@ -779,6 +798,7 @@ export function ProgressDemo({
               label={`分段步进进度条 (${stepsCount} Steps)`}
               value={value}
               steps={stepsCount}
+              chunkGap={chunkGap}
               status={status}
               size={size}
               striped={striped}
@@ -822,6 +842,7 @@ export function ProgressDemo({
                   variant="multi"
                   label="多段堆叠占比条 (Multi-Segment)"
                   segments={STORAGE_SEGMENTS}
+                  chunkGap={chunkGap}
                   size={size}
                 />
                 <p className="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">

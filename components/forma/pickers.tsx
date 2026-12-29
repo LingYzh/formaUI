@@ -9,6 +9,7 @@ import {
   Copy,
   Loader2,
   Palette,
+  Pipette,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -784,6 +785,7 @@ export function FormaColorPicker({
   onChange,
   onBlur,
   showAlpha = false,
+  hideEyeDropper = false,
   presets = DEFAULT_COLOR_PRESETS,
   placeholder = '选择颜色...',
   clearable = false,
@@ -799,6 +801,8 @@ export function FormaColorPicker({
   onChange: (color: string) => void;
   onBlur?: () => void;
   showAlpha?: boolean;
+  /** Vuetify 3.10+ hide-eye-dropper: hide screen eyedropper button */
+  hideEyeDropper?: boolean;
   presets?: string[];
   placeholder?: string;
   clearable?: boolean;
@@ -812,6 +816,7 @@ export function FormaColorPicker({
   const [alignRight, setAlignRight] = useState(false);
   const [format, setFormat] = useState<ColorFormat>('HEX');
   const [copied, setCopied] = useState(false);
+  const [eyeDropperHint, setEyeDropperHint] = useState<string | null>(null);
   const [draftInput, setDraftInput] = useState<string | null>(null);
 
   const isLocked = disabled || loading;
@@ -898,6 +903,26 @@ export function FormaColorPicker({
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
       // Clipboard unavailable in restricted context
+    }
+  };
+
+  const handleEyeDropper = async () => {
+    type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
+    const EyeDropperApi = (window as unknown as { EyeDropper?: EyeDropperCtor }).EyeDropper;
+    if (!EyeDropperApi) {
+      setEyeDropperHint('当前浏览器暂不支持原生屏幕吸管 API');
+      window.setTimeout(() => setEyeDropperHint(null), 2200);
+      return;
+    }
+    try {
+      const picker = new EyeDropperApi();
+      const result = await picker.open();
+      const parsed = parseColorString(result.sRGBHex);
+      if (parsed) {
+        emitHsva({ ...parsed, a: showAlpha ? hsva.a : 1 });
+      }
+    } catch {
+      // User cancelled eyedropper
     }
   };
 
@@ -1155,6 +1180,18 @@ export function FormaColorPicker({
                 className="h-7 min-w-0 flex-1 rounded-[var(--forma-radius-sm)] border border-zinc-200 bg-zinc-50 px-2 font-mono text-[11px] tabular-nums text-zinc-800 focus:border-[var(--forma-accent)] focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:bg-zinc-900"
               />
 
+              {!hideEyeDropper && (
+                <button
+                  type="button"
+                  aria-label="屏幕吸管取色"
+                  title="屏幕吸管取色 (EyeDropper)"
+                  onClick={() => void handleEyeDropper()}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--forma-radius-sm)] border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-[var(--forma-accent)] dark:border-zinc-800 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <Pipette className="h-3.5 w-3.5" />
+                </button>
+              )}
+
               <button
                 type="button"
                 aria-label="复制色值"
@@ -1168,6 +1205,11 @@ export function FormaColorPicker({
                 )}
               </button>
             </div>
+            {eyeDropperHint && (
+              <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                {eyeDropperHint}
+              </p>
+            )}
 
             {/* Preset Swatches */}
             {presets.length > 0 && (

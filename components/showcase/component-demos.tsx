@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Copy,
   Download,
   FileText,
   Layers,
@@ -29,10 +30,12 @@ import {
   FormaButton,
   type FormaButtonColor,
   type FormaButtonSize,
+  type FormaButtonSpaced,
   type FormaButtonVariant,
   FormaCheckbox,
   FormaDrawer,
   FormaInput,
+  type FormaInputIconColor,
   FormaModal,
   type FormaPlacement,
   FormaPopover,
@@ -43,6 +46,7 @@ import {
   FormaSegmentedControl,
   FormaSelect,
   FormaSlider,
+  type FormaSliderThumbLabel,
   type FormaSliderVariant,
   FormaSwitch,
   FormaTabs,
@@ -645,6 +649,9 @@ function ButtonDemo({ item }: { item: ComponentCatalogItem }) {
   const [variant, setVariant] = useState<FormaButtonVariant>('outline');
   const [color, setColor] = useState<FormaButtonColor>('accent');
   const [size, setSize] = useState<FormaButtonSize>('md');
+  const [spaced, setSpaced] = useState<'none' | FormaButtonSpaced>('none');
+  const [isActive, setIsActive] = useState(false);
+  const [activeColor, setActiveColor] = useState<FormaButtonColor>('emerald');
   const [loading, setLoading] = useState(false);
   const [disabled, setDisabled] = useState(false);
   const [withIcon, setWithIcon] = useState(true);
@@ -659,7 +666,7 @@ export function ActionDemo() {
   return (
     <FormaButton
       variant="${variant}"${supportsColor && color !== 'default' ? `\n      color="${color}"` : ''}
-      size="${size}"${!ripple ? '\n      ripple={false}' : ''}${loading ? '\n      loading' : ''}${disabled ? '\n      disabled' : ''}${
+      size="${size}"${spaced !== 'none' ? `\n      spaced="${spaced}"` : ''}${isActive ? `\n      active\n      activeColor="${activeColor}"` : ''}${!ripple ? '\n      ripple={false}' : ''}${loading ? '\n      loading' : ''}${disabled ? '\n      disabled' : ''}${
         withIcon ? '\n      rightIcon={<ArrowRight className="h-4 w-4" />}' : ''
       }
       onClick={() => console.log('triggered')}
@@ -745,7 +752,50 @@ export function ActionDemo() {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              图标分散对齐 (spaced)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={spaced}
+                onChange={setSpaced}
+                options={[
+                  { value: 'none', label: '默认' },
+                  { value: 'start', label: '首侧' },
+                  { value: 'end', label: '尾侧' },
+                  { value: 'both', label: '两端' },
+                ]}
+              />
+            </div>
+          </div>
+
           <div className="space-y-3 border-t border-zinc-100 pt-2 dark:border-zinc-800">
+            <FormaSwitch
+              checked={isActive}
+              onChange={setIsActive}
+              label="激活高亮态 (active + activeColor)"
+              description="开启后以 activeColor 覆盖当前色彩，适合切换型按钮"
+            />
+            {isActive && (
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  激活态色系 (activeColor)
+                </span>
+                <FormaSegmentedControl
+                  size="sm"
+                  value={activeColor}
+                  onChange={setActiveColor}
+                  options={[
+                    { value: 'emerald', label: '翡翠' },
+                    { value: 'accent', label: '主题' },
+                    { value: 'amber', label: '琥珀' },
+                    { value: 'violet', label: '紫罗兰' },
+                  ]}
+                />
+              </div>
+            )}
             <FormaSwitch checked={ripple} onChange={setRipple} label="点击扩散波纹 (ripple)" />
             <FormaSwitch checked={withIcon} onChange={setWithIcon} label="显示方向图标" />
             <FormaSwitch checked={loading} onChange={setLoading} label="加载状态 (loading)" />
@@ -760,15 +810,20 @@ export function ActionDemo() {
           variant={variant}
           color={color}
           size={size}
+          spaced={spaced === 'none' ? undefined : spaced}
+          active={isActive}
+          activeColor={activeColor}
           ripple={ripple}
           loading={loading}
           disabled={disabled}
+          className={spaced !== 'none' ? 'min-w-[220px]' : undefined}
+          leftIcon={withIcon && (spaced === 'start' || spaced === 'both') ? <Plus className="h-4 w-4" /> : undefined}
           rightIcon={withIcon ? <ArrowRight className="h-4 w-4" /> : undefined}
           onClick={() =>
             toast({
               variant: 'success',
               title: '按钮交互已触发',
-              description: `当前属性：variant="${variant}" · color="${color}" · size="${size}"`,
+              description: `当前属性：variant="${variant}" · color="${color}" · size="${size}"${isActive ? ` · active(${activeColor})` : ''}`,
             })
           }
         >
@@ -949,6 +1004,9 @@ function InputDemo({ item }: { item: ComponentCatalogItem }) {
     '专注高密度信息架构与无障碍 React 组件库研发。\n按 Enter 换行或删减内容，体验文本域平滑自适应增高与收缩。'
   );
   const [validationState, setValidationState] = useState<'default' | 'success' | 'error'>('success');
+  const [glow, setGlow] = useState(true);
+  const [iconColor, setIconColor] = useState<FormaInputIconColor>('accent');
+  const [showCounter, setShowCounter] = useState(true);
   const [autoSize, setAutoSize] = useState(true);
   const [loading, setLoading] = useState(false);
   const [disabled, setDisabled] = useState(false);
@@ -960,7 +1018,7 @@ import { Mail } from 'lucide-react';
   label="工作邮箱"
   value={email}
   onChange={(e) => setEmail(e.target.value)}
-  leftIcon={<Mail className="h-4 w-4" />}
+  leftIcon={<Mail className="h-4 w-4" />}${iconColor !== 'default' ? `\n  iconColor="${iconColor}"` : ''}${glow ? '\n  glow' : ''}${showCounter ? '\n  counter={40}' : ''}
   clearable
   onClear={() => setEmail('')}${
     validationState === 'error'
@@ -975,7 +1033,9 @@ import { Mail } from 'lucide-react';
   label="项目简介"
   value={bio}
   onChange={(e) => setBio(e.target.value)}
-  maxLength={180}${autoSize ? '\n  autoSize={{ minRows: 3, maxRows: 7 }}' : ''}${loading ? '\n  loading' : ''}${disabled ? '\n  disabled' : ''}
+  maxLength={180}${glow ? '\n  glow' : ''}
+  clearable
+  onClear={() => setBio('')}${autoSize ? '\n  autoSize={{ minRows: 3, maxRows: 7 }}' : ''}${loading ? '\n  loading' : ''}${disabled ? '\n  disabled' : ''}
 />`;
 
   return (
@@ -1002,6 +1062,39 @@ import { Mail } from 'lucide-react';
               />
             </div>
           </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              前置图标色系 (iconColor)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={iconColor}
+                onChange={setIconColor}
+                options={[
+                  { value: 'default', label: '默认' },
+                  { value: 'accent', label: '主题' },
+                  { value: 'emerald', label: '翠绿' },
+                  { value: 'amber', label: '琥珀' },
+                  { value: 'rose', label: '绯红' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <FormaSwitch
+            checked={glow}
+            onChange={setGlow}
+            label="聚焦光晕增强 (glow)"
+            description="聚焦时高亮标签与前置图标，并环绕柔光阴影"
+          />
+          <FormaSwitch
+            checked={showCounter}
+            onChange={setShowCounter}
+            label="实时字符计数器 (counter)"
+            description="右下角实时统计字数，超限时自动切换告警色"
+          />
           <FormaSwitch
             checked={autoSize}
             onChange={setAutoSize}
@@ -1025,6 +1118,9 @@ import { Mail } from 'lucide-react';
           onChange={(e) => setEmail(e.target.value)}
           placeholder="name@company.com"
           leftIcon={<Mail className="h-4 w-4" />}
+          iconColor={iconColor}
+          glow={glow}
+          counter={showCounter ? 40 : undefined}
           clearable
           onClear={() => setEmail('')}
           loading={loading}
@@ -1038,6 +1134,9 @@ import { Mail } from 'lucide-react';
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          leftIcon={<Lock className="h-4 w-4" />}
+          iconColor={iconColor}
+          glow={glow}
           loading={loading}
           disabled={disabled}
           helperText="点击右侧眼睛图标切换明文展示"
@@ -1047,8 +1146,11 @@ import { Mail } from 'lucide-react';
           value={bio}
           onChange={(e) => setBio(e.target.value)}
           maxLength={180}
+          glow={glow}
+          clearable
+          onClear={() => setBio('')}
           autoSize={autoSize ? { minRows: 3, maxRows: 7 } : false}
-          helperText={autoSize ? '尝试多按几次回车或删除文字，感受平滑增高与收缩' : '可拖拽右下角手动调整高度'}
+          helperText={autoSize ? '支持一键清空与回车自适应增高，聚焦可感受 glow 光晕' : '可拖拽右下角手动调整高度'}
           loading={loading}
           disabled={disabled}
         />
@@ -1384,6 +1486,7 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
   const [perfTier, setPerfTier] = useState(50);
   const [opacityVal, setOpacityVal] = useState(65);
   const [sliderVariant, setSliderVariant] = useState<FormaSliderVariant>('switch');
+  const [thumbLabel, setThumbLabel] = useState<FormaSliderThumbLabel>('hover');
   const [showTicks, setShowTicks] = useState(true);
   const [useMarks, setUseMarks] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -1393,6 +1496,7 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
 <FormaSlider
   label="容器基准内边距"
   variant="${sliderVariant}"
+  thumbLabel="${thumbLabel}"
   min={8}
   max={48}
   step={8}
@@ -1434,6 +1538,25 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              数值气泡显示时机 (thumbLabel)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={thumbLabel}
+                onChange={setThumbLabel}
+                options={[
+                  { value: 'hover', label: '悬停' },
+                  { value: 'drag', label: '拖拽' },
+                  { value: 'always', label: '常显' },
+                  { value: 'never', label: '隐藏' },
+                ]}
+              />
+            </div>
+          </div>
+
           <div className="space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
             <FormaSwitch
               checked={showTicks}
@@ -1460,6 +1583,7 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
         <FormaSlider
           label="容器基准内边距（受右侧调试器控制）"
           variant={sliderVariant}
+          thumbLabel={thumbLabel}
           min={8}
           max={48}
           step={8}
@@ -1485,6 +1609,7 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
         <FormaSlider
           label="计算资源性能档位（Switch 胶囊轨 + 段落吸附）"
           variant="switch"
+          thumbLabel={thumbLabel}
           min={0}
           max={100}
           step={25}
@@ -1503,8 +1628,9 @@ function SliderDemo({ item }: { item: ComponentCatalogItem }) {
         />
 
         <FormaSlider
-          label="背景遮罩不透明度（标准无级细轨）"
+          label="背景遮罩不透明度（标准无级细轨 · 悬停显值）"
           variant="default"
+          thumbLabel="hover"
           min={0}
           max={100}
           step={1}
@@ -2177,13 +2303,14 @@ function TooltipPopoverDemo({ item }: { item: ComponentCatalogItem }) {
   const [notifyEmail, setNotifyEmail] = useState(true);
   const [placement, setPlacement] = useState<FormaPlacement>('top');
   const [arrow, setArrow] = useState(true);
+  const [interactive, setInteractive] = useState(true);
   const [loading, setLoading] = useState(false);
 
   const code = `import { FormaTooltip, FormaPopover, FormaButton } from '@/components/forma/ui';
 
 <FormaTooltip
-  placement="${placement}"${!arrow ? '\n  arrow={false}' : ''}
-  content="支持键盘焦点触发 · 方位 ${placement}"
+  placement="${placement}"${!arrow ? '\n  arrow={false}' : ''}${interactive ? '\n  interactive\n  closeDelay={180}' : ''}
+  content={${interactive ? '<span>支持移入点击或复制内容</span>' : `"支持键盘焦点触发 · 方位 ${placement}"`}}
 >
   <FormaButton variant="outline">悬停或聚焦查看提示</FormaButton>
 </FormaTooltip>
@@ -2230,6 +2357,12 @@ function TooltipPopoverDemo({ item }: { item: ComponentCatalogItem }) {
 
           <div className="space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
             <FormaSwitch
+              checked={interactive}
+              onChange={setInteractive}
+              label="可交互提示框 (interactive)"
+              description="允许指针滑入 Tooltip 内部选中文字或点击操作按钮"
+            />
+            <FormaSwitch
               checked={arrow}
               onChange={setArrow}
               label="显示指向箭头 (arrow)"
@@ -2249,7 +2382,31 @@ function TooltipPopoverDemo({ item }: { item: ComponentCatalogItem }) {
           <FormaTooltip
             placement={placement}
             arrow={arrow}
-            content={`当前方向：${placement} · 支持键盘聚焦`}
+            interactive={interactive}
+            closeDelay={180}
+            content={
+              interactive ? (
+                <div className="flex items-center gap-2.5">
+                  <span>方向 {placement} · 指针可移入</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toast({
+                        variant: 'success',
+                        title: '已复制令牌路径',
+                        description: 'var(--forma-accent)',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/25 dark:bg-zinc-900/15 dark:text-zinc-900 dark:hover:bg-zinc-900/25 cursor-pointer"
+                  >
+                    <Copy className="h-2.5 w-2.5" />
+                    复制令牌
+                  </button>
+                </div>
+              ) : (
+                `当前方向：${placement} · 支持键盘聚焦`
+              )
+            }
           >
             <FormaButton variant="outline" color="accent" leftIcon={<ShieldCheck className="h-4 w-4" />}>
               悬停测试 Tooltip ({placement})
@@ -2344,6 +2501,7 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
   const [pinRightCommits, setPinRightCommits] = useState(false);
   const [expandableRows, setExpandableRows] = useState(true);
   const [groupBy, setGroupBy] = useState<TableGroupBy>('none');
+  const [showGroupSummary, setShowGroupSummary] = useState(true);
 
   const [serverDelay, setServerDelay] = useState<'0' | '300' | '800'>('300');
 
@@ -2449,11 +2607,11 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
     paginationMode === 'client'
       ? `import { FormaDataTable } from '@/components/forma/data-table';
 
-// 本地分页 + 左右固定列 + 单行按需分页控件 + 异步加载锁
+// 本地分页 + 左右固定列 + Shift 区间多选 + 分组汇总行
 <FormaDataTable
   rows={members}
   viewState="${viewState}"${asyncLoading ? '\n  loading' : ''}
-  compact={${density === 'compact'}}
+  compact={${density === 'compact'}}${groupBy !== 'none' ? `\n  groupBy="${groupBy}"\n  showGroupSummary={${showGroupSummary}}` : ''}
   pinnedLeft={${JSON.stringify(pinnedLeft)}}
   pinnedRight={${JSON.stringify(pinnedRight)}}
   pagination={{
@@ -2477,7 +2635,7 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
   viewState="${viewState}"
   loading={${asyncLoading} || isFetching}
   error={error}
-  onRetry={refetch}
+  onRetry={refetch}${groupBy !== 'none' ? `\n  groupBy="${groupBy}"\n  showGroupSummary={${showGroupSummary}}` : ''}
   pinnedLeft={${JSON.stringify(pinnedLeft)}}
   pinnedRight={${JSON.stringify(pinnedRight)}}
   query={query}
@@ -2561,6 +2719,15 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
             ]}
           />
         </div>
+        <FormaSwitch
+          checked={showGroupSummary}
+          onChange={(next) => {
+            setShowGroupSummary(next);
+            if (next && groupBy === 'none') setGroupBy('department');
+          }}
+          label="分组汇总统计行 (showGroupSummary)"
+          description="分组模式下在每组底部展示成员数、总提交与均值汇总"
+        />
       </div>
 
       <div className="space-y-2 border-t border-zinc-100 pt-3.5 dark:border-zinc-800">
@@ -2648,8 +2815,8 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
           <span>
             {paginationMode === 'client'
-              ? `本地分页模式 · 支持横向拖拽查看左右固定列阴影，全量 ${INITIAL_MEMBERS.length} 条记录实时切片`
-              : '服务端分页模式 · 翻页、排序、筛选与防抖检索实时请求 Next.js 后端接口'}
+              ? `本地分页模式 · 支持 Shift+点击区间连选、横向固定列与分组汇总，全量 ${INITIAL_MEMBERS.length} 条记录实时切片`
+              : '服务端分页模式 · 支持 Shift+点击区间连选，翻页、排序、筛选与防抖检索实时请求接口'}
           </span>
           {paginationMode === 'server' && lastRequestPath && (
             <span className="max-w-full truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -2667,6 +2834,7 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
             compact={density === 'compact'}
             expandable={expandableRows}
             groupBy={groupBy}
+            showGroupSummary={showGroupSummary}
             pinnedLeft={pinnedLeft}
             pinnedRight={pinnedRight}
             pagination={{
@@ -2703,6 +2871,7 @@ function DataTableDemo({ item }: { item: ComponentCatalogItem }) {
             onRetry={() => setReloadNonce((n) => n + 1)}
             expandable={expandableRows}
             groupBy={groupBy}
+            showGroupSummary={showGroupSummary}
             pinnedLeft={pinnedLeft}
             pinnedRight={pinnedRight}
             query={{

@@ -44,11 +44,19 @@ export type FormaButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' |
 export type FormaButtonSize = 'sm' | 'md' | 'lg';
 export type FormaButtonColor = 'default' | 'accent' | 'emerald' | 'amber' | 'rose' | 'violet';
 
+export type FormaButtonSpaced = 'start' | 'end' | 'both';
+
 export interface FormaButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: FormaButtonVariant;
   size?: FormaButtonSize;
   color?: FormaButtonColor;
   customColor?: string;
+  /** Vuetify 3.7+ toggle active state */
+  active?: boolean;
+  /** Vuetify 3.7+ activeColor: override semantic color while active */
+  activeColor?: FormaButtonColor;
+  /** Vuetify 3.10+ spaced: push leading/trailing icons apart from label */
+  spaced?: FormaButtonSpaced;
   loading?: boolean;
   ripple?: boolean;
   leftIcon?: React.ReactNode;
@@ -68,6 +76,21 @@ const OUTLINE_COLOR_CLASSES: Record<FormaButtonColor, string> = {
     'bg-white/85 backdrop-blur-sm text-rose-700 border border-rose-500/55 hover:bg-rose-50/90 hover:border-rose-500 dark:bg-zinc-900/80 dark:text-rose-400 dark:border-rose-500/50 dark:hover:bg-rose-950/40 dark:hover:border-rose-400',
   violet:
     'bg-white/85 backdrop-blur-sm text-violet-700 border border-violet-500/55 hover:bg-violet-50/90 hover:border-violet-500 dark:bg-zinc-900/80 dark:text-violet-400 dark:border-violet-500/50 dark:hover:bg-violet-950/40 dark:hover:border-violet-400',
+};
+
+const ACTIVE_COLOR_CLASSES: Record<FormaButtonColor, string> = {
+  default:
+    'bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100',
+  accent:
+    'bg-[var(--forma-accent-soft)] text-[var(--forma-accent)] border-[var(--forma-accent)] ring-1 ring-[var(--forma-accent-ring)]',
+  emerald:
+    'bg-emerald-50 text-emerald-700 border-emerald-500 ring-1 ring-emerald-500/25 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-400',
+  amber:
+    'bg-amber-50 text-amber-700 border-amber-500 ring-1 ring-amber-500/25 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-400',
+  rose:
+    'bg-rose-50 text-rose-700 border-rose-500 ring-1 ring-rose-500/25 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-400',
+  violet:
+    'bg-violet-50 text-violet-700 border-violet-500 ring-1 ring-violet-500/25 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-400',
 };
 
 const GHOST_COLOR_CLASSES: Record<FormaButtonColor, string> = {
@@ -90,6 +113,9 @@ export function FormaButton({
   size,
   color = 'default',
   customColor,
+  active = false,
+  activeColor,
+  spaced,
   loading,
   disabled,
   ripple = true,
@@ -108,14 +134,15 @@ export function FormaButton({
   const resolvedDisabled = disabled ?? defaults.disabled ?? false;
   const isDisabled = resolvedDisabled || resolvedLoading;
   const { ripples, triggerRipple } = useRipple();
+  const effectiveColor: FormaButtonColor = active && activeColor ? activeColor : color;
 
   const variantClasses: Record<FormaButtonVariant, string> = {
     primary:
       'bg-[var(--forma-accent)] text-white hover:bg-[var(--forma-accent-hover)] border border-transparent',
     secondary:
       'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 border border-transparent',
-    outline: OUTLINE_COLOR_CLASSES[color],
-    ghost: GHOST_COLOR_CLASSES[color],
+    outline: OUTLINE_COLOR_CLASSES[effectiveColor],
+    ghost: GHOST_COLOR_CLASSES[effectiveColor],
     danger:
       'bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 border border-transparent',
   };
@@ -133,11 +160,15 @@ export function FormaButton({
     (variant === 'outline' || variant === 'ghost') && customColor ? customColor : undefined;
 
   const rippleTone: RippleTone =
-    variant === 'primary' || variant === 'danger' || variant === 'secondary'
-      ? 'light'
-      : color === 'default'
-        ? 'neutral'
-        : color;
+    active && activeColor
+      ? activeColor === 'default'
+        ? 'light'
+        : activeColor
+      : variant === 'primary' || variant === 'danger' || variant === 'secondary'
+        ? 'light'
+        : effectiveColor === 'default'
+          ? 'neutral'
+          : effectiveColor;
 
   const customStyle: React.CSSProperties | undefined = customColor
     ? variant === 'outline'
@@ -152,6 +183,7 @@ export function FormaButton({
       type={type}
       disabled={isDisabled}
       aria-busy={resolvedLoading || undefined}
+      aria-pressed={active || undefined}
       style={customStyle}
       onPointerDown={(e) => {
         if (ripple && !isDisabled) triggerRipple(e, rippleTone, rippleCustomColor);
@@ -160,6 +192,7 @@ export function FormaButton({
       className={cn(
         'relative overflow-hidden inline-flex items-center justify-center font-medium whitespace-nowrap shrink-0 select-none rounded-[var(--forma-radius)] transition-all duration-150 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forma-accent)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
         variantClasses[variant],
+        active && ACTIVE_COLOR_CLASSES[activeColor ?? (color === 'default' ? 'accent' : color)],
         sizeClasses[resolvedSize],
         className
       )}
@@ -168,14 +201,33 @@ export function FormaButton({
       {ripple && (
         <RippleLayer ripples={ripples} tone={rippleTone} customColor={rippleCustomColor} />
       )}
-      <span className="relative z-10 inline-flex items-center justify-center gap-[inherit]">
-        {resolvedLoading ? (
-          <Loader2 className={cn('animate-spin shrink-0', spinnerClass)} aria-hidden="true" />
-        ) : (
-          leftIcon && <span className="shrink-0">{leftIcon}</span>
+      <span
+        className={cn(
+          'relative z-10 inline-flex items-center gap-[inherit]',
+          spaced ? 'w-full' : 'justify-center',
+          spaced === 'both' && 'justify-between',
+          spaced === 'start' && 'justify-end',
+          spaced === 'end' && 'justify-start'
         )}
-        <span>{children}</span>
-        {!resolvedLoading && rightIcon && <span className="shrink-0">{rightIcon}</span>}
+      >
+        {resolvedLoading ? (
+          <Loader2
+            className={cn(
+              'animate-spin shrink-0',
+              spinnerClass,
+              spaced === 'start' && 'mr-auto'
+            )}
+            aria-hidden="true"
+          />
+        ) : (
+          leftIcon && (
+            <span className={cn('shrink-0', spaced === 'start' && 'mr-auto')}>{leftIcon}</span>
+          )
+        )}
+        <span className={cn(spaced === 'end' && 'mr-auto')}>{children}</span>
+        {!resolvedLoading && rightIcon && (
+          <span className={cn('shrink-0', spaced === 'end' && 'ml-auto')}>{rightIcon}</span>
+        )}
       </span>
     </button>
   );
@@ -304,6 +356,16 @@ export function FormaSegmentedControl<T extends string>({
 /*                                 FormaInput                                 */
 /* -------------------------------------------------------------------------- */
 
+export type FormaInputIconColor = 'default' | 'accent' | 'emerald' | 'amber' | 'rose';
+
+const INPUT_ICON_COLOR_CLASSES: Record<FormaInputIconColor, string> = {
+  default: 'text-zinc-400 dark:text-zinc-500',
+  accent: 'text-[var(--forma-accent)]',
+  emerald: 'text-emerald-600 dark:text-emerald-400',
+  amber: 'text-amber-600 dark:text-amber-400',
+  rose: 'text-rose-600 dark:text-rose-400',
+};
+
 export interface FormaInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
@@ -311,6 +373,12 @@ export interface FormaInputProps
   errorText?: string;
   successText?: string;
   leftIcon?: React.ReactNode;
+  /** Vuetify 3.8+ iconColor: customize leading icon tone */
+  iconColor?: FormaInputIconColor;
+  /** Vuetify 3.8+ glow: luminous accent focus halo and focused icon tint */
+  glow?: boolean;
+  /** Vuetify counter: show live character counter (true or explicit target cap) */
+  counter?: boolean | number;
   clearable?: boolean;
   onClear?: () => void;
   loading?: boolean;
@@ -323,13 +391,19 @@ export function FormaInput({
   errorText,
   successText,
   leftIcon,
+  iconColor = 'default',
+  glow = false,
+  counter = false,
   clearable = false,
   onClear,
   loading,
   variant,
   type = 'text',
   value,
+  maxLength,
   onChange,
+  onFocus,
+  onBlur,
   disabled,
   readOnly,
   className,
@@ -339,6 +413,7 @@ export function FormaInput({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [showPassword, setShowPassword] = useState(false);
+  const [focused, setFocused] = useState(false);
   const defaults = useFormaDefaults();
 
   const resolvedVariant: FormaFieldVariant = variant ?? defaults.variant ?? 'outlined';
@@ -348,7 +423,12 @@ export function FormaInput({
   const isLocked = Boolean(resolvedDisabled || resolvedLoading);
   const isPassword = type === 'password';
   const resolvedType = isPassword ? (showPassword ? 'text' : 'password') : type;
-  const hasValue = value !== undefined && String(value).length > 0;
+  const strValue = value !== undefined && value !== null ? String(value) : '';
+  const hasValue = strValue.length > 0;
+
+  const counterMax = typeof counter === 'number' ? counter : maxLength;
+  const showCounter = Boolean(counter);
+  const counterExceeded = counterMax !== undefined && strValue.length > counterMax;
 
   const variantClass =
     resolvedVariant === 'filled'
@@ -357,13 +437,25 @@ export function FormaInput({
         ? 'rounded-none border-0 border-b bg-transparent px-0.5 focus:ring-0'
         : 'rounded-[var(--forma-radius)] border bg-white focus:ring-2 focus:ring-[var(--forma-accent-ring)] dark:bg-zinc-900';
 
+  const glowClass =
+    glow && focused && !errorText && !isLocked
+      ? resolvedVariant === 'underlined'
+        ? 'shadow-[0_2px_10px_-2px_var(--forma-accent-ring)]'
+        : 'shadow-[0_0_0_3px_var(--forma-accent-soft),0_4px_16px_-2px_var(--forma-accent-ring)]'
+      : '';
+
   return (
     <div aria-busy={resolvedLoading || undefined} className={cn('flex flex-col gap-1.5', className)}>
       {label && (
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={inputId}
-            className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            className={cn(
+              'text-xs font-medium transition-colors duration-150',
+              glow && focused && !errorText
+                ? 'text-[var(--forma-accent)]'
+                : 'text-zinc-700 dark:text-zinc-300'
+            )}
           >
             {label}
           </label>
@@ -378,7 +470,10 @@ export function FormaInput({
         {leftIcon && (
           <span
             className={cn(
-              'pointer-events-none absolute text-zinc-400 dark:text-zinc-500',
+              'pointer-events-none absolute transition-colors duration-150',
+              glow && focused && !errorText
+                ? 'text-[var(--forma-accent)]'
+                : INPUT_ICON_COLOR_CLASSES[iconColor],
               resolvedVariant === 'underlined' ? 'left-0.5' : 'left-3'
             )}
             aria-hidden="true"
@@ -390,21 +485,31 @@ export function FormaInput({
           id={inputId}
           type={resolvedType}
           value={value}
+          maxLength={maxLength}
           onChange={onChange}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           disabled={isLocked}
           readOnly={resolvedReadOnly}
-          aria-invalid={Boolean(errorText)}
+          aria-invalid={Boolean(errorText) || counterExceeded}
           aria-readonly={resolvedReadOnly || undefined}
           className={cn(
-            'h-[var(--forma-control-h,40px)] w-full px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100/85 disabled:text-zinc-500 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:disabled:bg-zinc-900/60',
+            'h-[var(--forma-control-h,40px)] w-full px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100/85 disabled:text-zinc-500 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:disabled:bg-zinc-900/60',
             variantClass,
+            glowClass,
             resolvedReadOnly &&
               !resolvedDisabled &&
               resolvedVariant !== 'underlined' &&
               'bg-zinc-50/90 text-zinc-700 border-dashed dark:bg-zinc-900/75 dark:text-zinc-300',
             leftIcon && (resolvedVariant === 'underlined' ? 'pl-6' : 'pl-9'),
             (resolvedLoading || isPassword || (clearable && hasValue && !resolvedReadOnly)) && 'pr-9',
-            errorText
+            errorText || counterExceeded
               ? 'border-rose-500 focus:border-rose-500 dark:border-rose-500'
               : successText
                 ? 'border-emerald-600 focus:border-emerald-600 dark:border-emerald-500'
@@ -450,11 +555,33 @@ export function FormaInput({
           </>
         )}
       </div>
-      <FormaFieldFeedback
-        errorText={errorText}
-        successText={successText}
-        helperText={helperText}
-      />
+      {showCounter ? (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <FormaFieldFeedback
+              errorText={errorText}
+              successText={successText}
+              helperText={helperText}
+            />
+          </div>
+          <span
+            className={cn(
+              'shrink-0 font-mono text-[11px] leading-4 tabular-nums transition-colors',
+              counterExceeded
+                ? 'font-medium text-rose-600 dark:text-rose-400'
+                : 'text-zinc-400 dark:text-zinc-500'
+            )}
+          >
+            {counterMax !== undefined ? `${strValue.length} / ${counterMax}` : strValue.length}
+          </span>
+        </div>
+      ) : (
+        <FormaFieldFeedback
+          errorText={errorText}
+          successText={successText}
+          helperText={helperText}
+        />
+      )}
     </div>
   );
 }
@@ -469,6 +596,11 @@ export interface FormaTextareaProps extends React.TextareaHTMLAttributes<HTMLTex
   maxLength?: number;
   loading?: boolean;
   variant?: FormaFieldVariant;
+  /** Vuetify 3.8+ glow: luminous accent focus halo */
+  glow?: boolean;
+  /** Vuetify clearable: quick reset icon button */
+  clearable?: boolean;
+  onClear?: () => void;
   /** Smoothly auto-expand/contract textarea height as lines are added or removed */
   autoSize?: boolean | { minRows?: number; maxRows?: number };
 }
@@ -479,10 +611,15 @@ export function FormaTextarea({
   maxLength,
   loading,
   variant,
+  glow = false,
+  clearable = false,
+  onClear,
   autoSize = false,
   disabled,
   readOnly,
   value,
+  onFocus,
+  onBlur,
   style,
   className,
   id,
@@ -493,6 +630,7 @@ export function FormaTextarea({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
   const [autoHeight, setAutoHeight] = useState<number | null>(null);
+  const [focused, setFocused] = useState(false);
   const defaults = useFormaDefaults();
   const resolvedVariant: FormaFieldVariant = variant ?? defaults.variant ?? 'outlined';
   const resolvedLoading = loading ?? defaults.loading ?? false;
@@ -539,13 +677,23 @@ export function FormaTextarea({
         ? 'rounded-none border-0 border-b border-zinc-200 bg-transparent px-0.5 focus:border-[var(--forma-accent)] focus:ring-0 dark:border-zinc-700'
         : 'rounded-[var(--forma-radius)] border border-zinc-200 bg-white focus:border-[var(--forma-accent)] focus:ring-2 focus:ring-[var(--forma-accent-ring)] dark:border-zinc-700 dark:bg-zinc-900';
 
+  const glowClass =
+    glow && focused && !isLocked
+      ? resolvedVariant === 'underlined'
+        ? 'shadow-[0_2px_10px_-2px_var(--forma-accent-ring)]'
+        : 'shadow-[0_0_0_3px_var(--forma-accent-soft),0_4px_16px_-2px_var(--forma-accent-ring)]'
+      : '';
+
   return (
     <div aria-busy={resolvedLoading || undefined} className={cn('flex flex-col gap-1.5', className)}>
       <div className="flex items-center justify-between gap-2">
         {label && (
           <label
             htmlFor={textareaId}
-            className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            className={cn(
+              'text-xs font-medium transition-colors duration-150',
+              glow && focused ? 'text-[var(--forma-accent)]' : 'text-zinc-700 dark:text-zinc-300'
+            )}
           >
             {label}
           </label>
@@ -561,7 +709,14 @@ export function FormaTextarea({
             />
           )}
           {maxLength && (
-            <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+            <span
+              className={cn(
+                'font-mono text-xs tabular-nums',
+                currentLength >= maxLength
+                  ? 'font-medium text-amber-600 dark:text-amber-400'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              )}
+            >
               {currentLength} / {maxLength}
             </span>
           )}
@@ -577,6 +732,7 @@ export function FormaTextarea({
             value={typeof value === 'string' ? value : ''}
             className={cn(
               sharedTypographyClasses,
+              clearable && 'pr-8',
               'pointer-events-none invisible absolute top-0 right-0 left-0 -z-10 overflow-hidden whitespace-pre-wrap break-words'
             )}
           />
@@ -589,6 +745,14 @@ export function FormaTextarea({
           disabled={isLocked}
           readOnly={resolvedReadOnly}
           aria-readonly={resolvedReadOnly || undefined}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           style={
             autoSizeEnabled
               ? {
@@ -600,17 +764,35 @@ export function FormaTextarea({
           className={cn(
             'forma-scrollbar-none text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100/85 disabled:text-zinc-500 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:disabled:bg-zinc-900/60',
             sharedTypographyClasses,
+            clearable && 'pr-8',
             variantClass,
+            glowClass,
             resolvedReadOnly &&
               !resolvedDisabled &&
               resolvedVariant !== 'underlined' &&
               'bg-zinc-50/90 text-zinc-700 border-dashed dark:bg-zinc-900/75 dark:text-zinc-300',
             autoSizeEnabled
-              ? 'resize-none transition-[height,border-color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
-              : 'min-h-[88px] resize-y transition-colors duration-150'
+              ? 'resize-none transition-[height,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : 'min-h-[88px] resize-y transition-[border-color,background-color,box-shadow] duration-150'
           )}
           {...props}
         />
+        <AnimatePresence>
+          {clearable && currentLength > 0 && !isLocked && !resolvedReadOnly && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.75 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.75 }}
+              transition={{ duration: 0.14 }}
+              onClick={onClear}
+              aria-label="清空多行输入"
+              className="absolute top-2.5 right-2.5 rounded p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </motion.button>
+          )}
+        </AnimatePresence>
         <FormaElementScrollOverlay
           targetRef={textareaRef}
           size="sm"
@@ -854,15 +1036,23 @@ function RadioDefaultOption({
     >
       <RadioDotIndicator selected={selected} loading={loading} />
       <span className="flex flex-col">
-        <span
-          className={cn(
-            'text-sm transition-colors duration-150',
-            selected
-              ? 'font-medium text-zinc-950 dark:text-zinc-50'
-              : 'text-zinc-700 group-hover:text-zinc-950 dark:text-zinc-300 dark:group-hover:text-zinc-100'
-          )}
-        >
-          {label}
+        <span className="inline-grid">
+          <span
+            aria-hidden="true"
+            className="invisible col-start-1 row-start-1 text-sm font-medium select-none"
+          >
+            {label}
+          </span>
+          <span
+            className={cn(
+              'col-start-1 row-start-1 text-sm transition-colors duration-150',
+              selected
+                ? 'font-medium text-zinc-950 dark:text-zinc-50'
+                : 'font-normal text-zinc-700 group-hover:text-zinc-950 dark:text-zinc-300 dark:group-hover:text-zinc-100'
+            )}
+          >
+            {label}
+          </span>
         </span>
         {description && (
           <span className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{description}</span>
@@ -936,6 +1126,7 @@ function RadioButtonOption({
 }) {
   const { ripples, triggerRipple } = useRipple();
   const isLocked = disabled || loading;
+  const showSpinner = loading && selected;
   return (
     <button
       type="button"
@@ -957,14 +1148,14 @@ function RadioButtonOption({
       )}
     >
       <RippleLayer ripples={ripples} tone="accent" />
-      <span className="relative z-10 inline-flex items-center gap-1.5">
-        {loading && selected && (
+      <span className="relative z-10 inline-flex items-center justify-center">
+        <span className={cn(showSpinner && 'opacity-0')}>{label}</span>
+        {showSpinner && (
           <Loader2
-            className="h-3 w-3 animate-spin text-[var(--forma-accent)]"
+            className="absolute h-3.5 w-3.5 animate-spin text-[var(--forma-accent)]"
             aria-hidden="true"
           />
         )}
-        <span>{label}</span>
       </span>
     </button>
   );
@@ -1262,6 +1453,7 @@ export function FormaSelect({
 /* -------------------------------------------------------------------------- */
 
 export type FormaSliderVariant = 'default' | 'switch';
+export type FormaSliderThumbLabel = 'drag' | 'hover' | 'always' | 'never';
 
 export interface FormaSliderMark {
   value: number;
@@ -1279,6 +1471,7 @@ export function FormaSlider({
   showTicks = false,
   marks,
   showValueTooltip = true,
+  thumbLabel,
   disabled = false,
   loading = false,
   onChange,
@@ -1293,6 +1486,8 @@ export function FormaSlider({
   showTicks?: boolean;
   marks?: FormaSliderMark[];
   showValueTooltip?: boolean;
+  /** Vuetify 3.12+ thumbLabel: show floating value badge on drag, hover, always, or never */
+  thumbLabel?: FormaSliderThumbLabel;
   disabled?: boolean;
   loading?: boolean;
   onChange: (val: number) => void;
@@ -1301,9 +1496,16 @@ export function FormaSlider({
   const trackRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [detentKick, setDetentKick] = useState(false);
   const detentTimerRef = useRef<number | null>(null);
+  const resolvedThumbLabel: FormaSliderThumbLabel =
+    thumbLabel ?? (showValueTooltip ? 'drag' : 'never');
+  const shouldShowThumbTooltip =
+    resolvedThumbLabel === 'always' ||
+    (resolvedThumbLabel === 'hover' && (hovered || dragging || focused)) ||
+    (resolvedThumbLabel === 'drag' && dragging);
 
   const isLocked = disabled || loading;
   const span = max - min;
@@ -1490,6 +1692,8 @@ export function FormaSlider({
       <motion.div
         ref={trackRef}
         style={{ x: edgeOverscrollX }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         onPointerDown={(e) => {
           if (isLocked || e.button !== 0) return;
           e.preventDefault();
@@ -1599,7 +1803,7 @@ export function FormaSlider({
 
         {/* Floating live readout tooltip locked to spring thumb position */}
         <AnimatePresence>
-          {showValueTooltip && dragging && (
+          {shouldShowThumbTooltip && (
             <motion.span
               aria-hidden="true"
               className="pointer-events-none absolute -top-7 z-20"
@@ -2702,44 +2906,83 @@ export function FormaTooltip({
   content,
   placement = 'top',
   arrow = true,
+  interactive = false,
+  closeDelay = 130,
   children,
 }: {
   content: React.ReactNode;
   placement?: FormaPlacement;
   arrow?: boolean;
+  /** Vuetify 3.8+ interactive: allow hovering/clicking/selecting inside tooltip content */
+  interactive?: boolean;
+  closeDelay?: number;
   children: React.ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
   const cfg = PLACEMENT_CONFIG[placement];
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearCloseTimer, []);
+
+  const openTip = () => {
+    clearCloseTimer();
+    setVisible(true);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    if (interactive) {
+      closeTimerRef.current = window.setTimeout(() => setVisible(false), closeDelay);
+    } else {
+      setVisible(false);
+    }
+  };
 
   return (
     <span
       className="relative inline-flex"
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={() => setVisible(true)}
-      onBlur={() => setVisible(false)}
+      onMouseEnter={openTip}
+      onMouseLeave={scheduleClose}
+      onFocus={openTip}
+      onBlur={scheduleClose}
     >
       {children}
       <AnimatePresence>
         {visible && (
           <motion.span
             role="tooltip"
+            onMouseEnter={interactive ? openTip : undefined}
+            onMouseLeave={interactive ? scheduleClose : undefined}
             initial={{ opacity: 0, x: cfg.motionOffset.x, y: cfg.motionOffset.y }}
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, x: cfg.motionOffset.x * 0.5, y: cfg.motionOffset.y * 0.5 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              'pointer-events-none absolute z-50 whitespace-nowrap rounded-[var(--forma-radius-sm)] bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900',
+              'absolute z-50 whitespace-nowrap rounded-[var(--forma-radius-sm)] bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900',
+              interactive ? 'pointer-events-auto select-text' : 'pointer-events-none',
               cfg.positionClass
             )}
           >
+            {/* Invisible hover bridge so cursor can glide from trigger into interactive tooltip */}
+            {interactive && (
+              <span
+                aria-hidden="true"
+                className="absolute -inset-2.5 -z-10"
+              />
+            )}
             {content}
             {arrow && (
               <span
                 aria-hidden="true"
                 className={cn(
-                  'absolute h-2 w-2 rotate-45 border-transparent bg-zinc-900 dark:bg-zinc-100',
+                  'pointer-events-none absolute h-2 w-2 rotate-45 border-transparent bg-zinc-900 dark:bg-zinc-100',
                   cfg.arrowClass
                 )}
               />

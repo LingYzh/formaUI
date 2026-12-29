@@ -465,6 +465,7 @@ export function FormaMultiProgress({
   loading = false,
   labelPosition = 'top',
   steps = 8,
+  chunkGap = 'sm',
   diameter = 108,
   strokeWidth = 9,
   segments,
@@ -483,6 +484,8 @@ export function FormaMultiProgress({
   loading?: boolean;
   labelPosition?: 'top' | 'right' | 'inside';
   steps?: number;
+  /** Vuetify 3.10+ visual chunk separation gap for stacked/steps progress bars */
+  chunkGap?: 'none' | 'sm' | 'md';
   diameter?: number;
   strokeWidth?: number;
   segments?: ProgressSegment[];
@@ -606,7 +609,8 @@ export function FormaMultiProgress({
           aria-valuemin={0}
           aria-valuemax={100}
           className={cn(
-            'flex w-full gap-0.5 overflow-hidden rounded-full bg-zinc-200/85 p-0.5 dark:bg-zinc-800',
+            'flex w-full overflow-hidden rounded-full bg-zinc-200/85 p-0.5 dark:bg-zinc-800',
+            chunkGap === 'none' ? 'gap-0' : chunkGap === 'md' ? 'gap-1.5' : 'gap-0.5',
             size === 'sm' ? 'h-2.5' : size === 'lg' ? 'h-4' : 'h-3'
           )}
         >
@@ -620,7 +624,8 @@ export function FormaMultiProgress({
                 onMouseLeave={() => setHoveredSegment(null)}
                 style={{ width: `${pct}%`, backgroundColor: seg.color }}
                 className={cn(
-                  'h-full rounded-full transition-[width,opacity] duration-200 cursor-pointer',
+                  'h-full transition-[width,opacity] duration-200 cursor-pointer',
+                  chunkGap === 'none' ? 'first:rounded-l-full last:rounded-r-full' : 'rounded-full',
                   dimmed ? 'opacity-35' : 'opacity-100'
                 )}
                 title={`${seg.label}: ${seg.value}%`}
@@ -681,7 +686,10 @@ export function FormaMultiProgress({
           aria-valuenow={clamped}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="flex w-full gap-1.5"
+          className={cn(
+            'flex w-full',
+            chunkGap === 'none' ? 'gap-0.5' : chunkGap === 'md' ? 'gap-2.5' : 'gap-1.5'
+          )}
         >
           {Array.from({ length: count }, (_, idx) => {
             const fillRatio = Math.max(0, Math.min(1, exactFilled - idx));

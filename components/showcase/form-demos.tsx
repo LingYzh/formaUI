@@ -27,7 +27,9 @@ import {
   FormaDatePicker,
   FormaGroupedSelect,
   FormaMultiSelect,
+  type FormaNumberControlVariant,
   FormaNumberInput,
+  type FormaOtpDensity,
   FormaOtpInput,
   FormaTagInput,
   FormaTimePicker,
@@ -224,13 +226,17 @@ export function AdvancedInputsDemo({
   item: FormDemoShellProps['item'];
   Shell: FormDemoShellComponent;
 }) {
-  const [numControls, setNumControls] = useState(true);
+  const { toast } = useFormaTheme();
+  const [controlVariant, setControlVariant] = useState<FormaNumberControlVariant>('split');
+  const [decimalSeparator, setDecimalSeparator] = useState<'.' | ','>('.');
   const [allowDecimal, setAllowDecimal] = useState(true);
   const [precision, setPrecision] = useState<number>(2);
   const [rangePreset, setRangePreset] = useState<'standard' | 'signed' | 'ratio'>('standard');
 
   const [otpLength, setOtpLength] = useState<4 | 6>(6);
   const [otpMasked, setOtpMasked] = useState(false);
+  const [otpDivider, setOtpDivider] = useState<'' | '-' | '·'>('-');
+  const [otpDensity, setOtpDensity] = useState<FormaOtpDensity>('default');
   const [showError, setShowError] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -263,8 +269,8 @@ export function AdvancedInputsDemo({
   min={${bounds.min}}
   max={${bounds.max}}
   step={${bounds.step}}
-  controls={${numControls}}
-  allowDecimal={${allowDecimal}}${allowDecimal ? `\n  precision={${precision}}` : ''}
+  controlVariant="${controlVariant}"
+  allowDecimal={${allowDecimal}}${allowDecimal ? `\n  precision={${precision}}\n  decimalSeparator="${decimalSeparator}"` : ''}
   prefix="${rangePreset === 'ratio' ? '' : '¥'}"
   suffix="${rangePreset === 'ratio' ? '权重' : '元'}"
 />
@@ -289,19 +295,32 @@ export function AdvancedInputsDemo({
 <FormaOtpInput
   label="安全动态验证码"
   length={${otpLength}}
+  density="${otpDensity}"${otpDivider ? `\n  divider="${otpDivider}"` : ''}
   masked={${otpMasked}}
   value="${otp.slice(0, otpLength)}"
   onChange={setOtp}
+  onFinish={(code) => toast({ variant: 'success', title: \`验证码已就绪：\${code}\` })}
 />`;
 
   const controls = (
     <div className="space-y-4">
-      <FormaSwitch
-        checked={numControls}
-        onChange={setNumControls}
-        label="显示数字增减按钮 (controls)"
-        description="关闭后平滑收起 +/- 步进按钮，切换为纯净数值输入"
-      />
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+          步进控件形态 (controlVariant)
+        </span>
+        <div>
+          <FormaSegmentedControl
+            size="sm"
+            value={controlVariant}
+            onChange={setControlVariant}
+            options={[
+              { value: 'split', label: '两侧拆分' },
+              { value: 'stacked', label: '右侧堆叠' },
+              { value: 'hidden', label: '隐藏' },
+            ]}
+          />
+        </div>
+      </div>
 
       <FormaSwitch
         checked={allowDecimal}
@@ -314,22 +333,41 @@ export function AdvancedInputsDemo({
       />
 
       <FormaPresenceCollapse show={allowDecimal}>
-        <div className="space-y-1.5 pt-0.5">
-          <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            小数精度 (precision)
-          </span>
-          <div>
-            <FormaSegmentedControl
-              size="sm"
-              value={String(precision)}
-              onChange={(v) => setPrecision(Number(v))}
-              options={[
-                { value: '0', label: '0 位' },
-                { value: '1', label: '1 位' },
-                { value: '2', label: '2 位' },
-                { value: '3', label: '3 位' },
-              ]}
-            />
+        <div className="space-y-3 pt-0.5">
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              小数精度 (precision)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={String(precision)}
+                onChange={(v) => setPrecision(Number(v))}
+                options={[
+                  { value: '0', label: '0 位' },
+                  { value: '1', label: '1 位' },
+                  { value: '2', label: '2 位' },
+                  { value: '3', label: '3 位' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              小数分隔符 (decimalSeparator)
+            </span>
+            <div>
+              <FormaSegmentedControl
+                size="sm"
+                value={decimalSeparator}
+                onChange={setDecimalSeparator}
+                options={[
+                  { value: '.', label: '小数点 (.)' },
+                  { value: ',', label: '欧式逗号 (,)' },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </FormaPresenceCollapse>
@@ -370,6 +408,42 @@ export function AdvancedInputsDemo({
               options={[
                 { value: '4', label: '4 位' },
                 { value: '6', label: '6 位' },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            验证码分段符 (divider)
+          </span>
+          <div>
+            <FormaSegmentedControl
+              size="sm"
+              value={otpDivider}
+              onChange={setOtpDivider}
+              options={[
+                { value: '', label: '无' },
+                { value: '-', label: '连字符 (-)' },
+                { value: '·', label: '中点 (·)' },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            验证码密度 (density)
+          </span>
+          <div>
+            <FormaSegmentedControl
+              size="sm"
+              value={otpDensity}
+              onChange={setOtpDensity}
+              options={[
+                { value: 'compact', label: '紧凑' },
+                { value: 'comfortable', label: '适中' },
+                { value: 'default', label: '标准' },
               ]}
             />
           </div>
@@ -418,7 +492,7 @@ export function AdvancedInputsDemo({
   return (
     <Shell item={item} code={code} filename="AdvancedInputsDemo.tsx" controls={controls}>
       <div className="w-full max-w-2xl space-y-6">
-        {/* Row 1: Number Inputs with live controls / min-max / decimal / precision */}
+        {/* Row 1: Number Inputs with live controlVariant / decimalSeparator / min-max / precision */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormaNumberInput
             label="精度可控数字框 (NumberInput)"
@@ -427,9 +501,10 @@ export function AdvancedInputsDemo({
             min={bounds.min}
             max={bounds.max}
             step={bounds.step}
-            controls={numControls}
+            controlVariant={controlVariant}
             allowDecimal={allowDecimal}
             precision={allowDecimal ? precision : 0}
+            decimalSeparator={decimalSeparator}
             loading={loading}
             prefix={rangePreset === 'ratio' ? undefined : '¥'}
             suffix={rangePreset === 'ratio' ? '权重' : '元'}
@@ -441,17 +516,17 @@ export function AdvancedInputsDemo({
             }
           />
           <FormaNumberInput
-            label="纯净整数输入框（隐藏增减按钮）"
+            label="右侧堆叠步进整数框 (stacked)"
             value={durationMs}
             onChange={setDurationMs}
             min={80}
             max={1200}
             step={20}
-            controls={false}
+            controlVariant="stacked"
             allowDecimal={false}
             loading={loading}
             suffix="ms"
-            helperText="controls={false} · allowDecimal={false} 禁止小数点"
+            helperText='controlVariant="stacked" · allowDecimal={false}'
           />
         </div>
 
@@ -509,10 +584,19 @@ export function AdvancedInputsDemo({
           <FormaOtpInput
             label={`安全动态验证码 (${otpLength} 位 · 支持直接粘贴)`}
             length={otpLength}
+            divider={otpDivider || undefined}
+            density={otpDensity}
             masked={otpMasked}
             loading={loading}
             value={otp.slice(0, otpLength)}
             onChange={setOtp}
+            onFinish={(codeVal) =>
+              toast({
+                variant: 'success',
+                title: '验证码输入完成 (onFinish)',
+                description: `已自动捕获 ${otpLength} 位验证码：${codeVal}`,
+              })
+            }
             errorText={showError ? '验证码已过期，请重新获取' : undefined}
             successText={
               !showError && otp.slice(0, otpLength).length === otpLength
@@ -521,7 +605,7 @@ export function AdvancedInputsDemo({
             }
             helperText={
               !showError && otp.slice(0, otpLength).length < otpLength
-                ? '可逐位输入或直接 Ctrl/⌘+V 粘贴数字'
+                ? '可逐位输入或直接 Ctrl/⌘+V 粘贴数字，填满自动触发 onFinish'
                 : undefined
             }
           />
@@ -979,6 +1063,7 @@ export function ColorPickerDemo({
   const [brandColor, setBrandColor] = useState('#2563EB');
   const [surfaceColor, setSurfaceColor] = useState('rgba(124, 58, 237, 0.72)');
   const [showAlpha, setShowAlpha] = useState(true);
+  const [hideEyeDropper, setHideEyeDropper] = useState(false);
   const [showError, setShowError] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -988,7 +1073,7 @@ export function ColorPickerDemo({
   label="品牌主强调色"
   value="${brandColor}"
   onChange={setBrandColor}
-  showAlpha={${showAlpha}}
+  showAlpha={${showAlpha}}${hideEyeDropper ? '\n  hideEyeDropper' : ''}
   clearable
 />`;
 
@@ -999,6 +1084,12 @@ export function ColorPickerDemo({
         onChange={setShowAlpha}
         label="启用透明度通道 (showAlpha)"
         description="开启后在色板下方平滑展开透明通道滑块"
+      />
+      <FormaSwitch
+        checked={hideEyeDropper}
+        onChange={setHideEyeDropper}
+        label="隐藏屏幕吸管取色 (hideEyeDropper)"
+        description="默认启用浏览器 EyeDropper API 屏幕取色器"
       />
       <FormaSwitch checked={showError} onChange={setShowError} label="预览平滑报错状态" />
       <FormaSwitch
@@ -1034,10 +1125,11 @@ export function ColorPickerDemo({
             value={brandColor}
             onChange={setBrandColor}
             showAlpha={showAlpha}
+            hideEyeDropper={hideEyeDropper}
             clearable
             loading={loading}
             errorText={showError ? '请选择满足对比度要求的品牌主色' : undefined}
-            helperText={!showError ? '支持 2D 饱和度/明度拖拽、HEX/RGB/HSL 与一键复制' : undefined}
+            helperText={!showError ? '支持 2D HSV 拖拽、屏幕吸管取色 (EyeDropper) 与一键复制' : undefined}
           />
 
           <FormaColorPicker
@@ -1045,6 +1137,7 @@ export function ColorPickerDemo({
             value={surfaceColor}
             onChange={setSurfaceColor}
             showAlpha={true}
+            hideEyeDropper={hideEyeDropper}
             loading={loading}
             helperText="内置棋盘格透明度预览与推荐色板"
           />
